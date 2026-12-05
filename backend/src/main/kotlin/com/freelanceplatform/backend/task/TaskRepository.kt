@@ -1,5 +1,10 @@
 package com.freelanceplatform.backend.task
 
+import jakarta.persistence.LockModeType
 import org.springframework.data.jpa.repository.JpaRepository
+import org.springframework.data.jpa.repository.Lock
 
-interface TaskRepository : JpaRepository<Task, Long>
+interface TaskRepository : JpaRepository<Task, Long> {
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    fun findByIdAndCustomerId(id: Long, customerId: Long): Task?
+}

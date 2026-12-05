@@ -35,4 +35,13 @@ class TaskService(
             ),
         )
     }
+
+    @Transactional
+    fun publishTask(taskId: Long, customerId: Long): Task {
+        val task = requireNotNull(taskRepository.findByIdAndCustomerId(taskId, customerId)) {
+            "Task not found for this customer"
+        }
+        task.publish()
+        return task
+    }
 }

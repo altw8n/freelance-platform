@@ -30,4 +30,9 @@ class Task(
     @field:Column(nullable = false, length = 32)
     var status: TaskStatus = TaskStatus.DRAFT
         protected set
+
+    internal fun publish() {
+        check(status == TaskStatus.DRAFT) { "Only drafts can be published" }
+        status = TaskStatus.PUBLISHED
+    }
 }

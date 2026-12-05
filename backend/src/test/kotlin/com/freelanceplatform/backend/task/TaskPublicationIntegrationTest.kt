@@ -1,0 +1,72 @@
+package com.freelanceplatform.backend.task
+
+import com.freelanceplatform.backend.account.User
+import com.freelanceplatform.backend.account.UserRepository
+import com.freelanceplatform.backend.account.UserRole
+import jakarta.persistence.EntityManager
+import jakarta.persistence.PersistenceContext
+import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.transaction.annotation.Transactional
+import java.util.UUID
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertNotNull
+
+@SpringBootTest
+@Transactional
+class TaskPublicationIntegrationTest @Autowired constructor(
+    private val userRepository: UserRepository,
+    private val taskService: TaskService,
+    private val taskRepository: TaskRepository,
+) {
+    @PersistenceContext
+    private lateinit var entityManager: EntityManager
+
+    @Test
+    fun `author publishes an existing draft`() {
+        val customerId = createCustomer()
+        val taskId = createDraft(customerId)
+
+        taskService.publishTask(taskId, customerId)
+        entityManager.flush()
+        entityManager.clear()
+
+        val task = taskRepository.findById(taskId).orElseThrow()
+        assertEquals(TaskStatus.PUBLISHED, task.status)
+        assertEquals(customerId, task.customerId)
+    }
+
+    @Test
+    fun `another customer cannot publish the draft`() {
+        val taskId = createDraft(createCustomer())
+        val otherCustomerId = createCustomer()
+
+        assertFailsWith<IllegalArgumentException> {
+            taskService.publishTask(taskId, otherCustomerId)
+        }
+        assertEquals(TaskStatus.DRAFT, taskRepository.findById(taskId).orElseThrow().status)
+    }
+
+    @Test
+    fun `an already published task cannot be published again`() {
+        val customerId = createCustomer()
+        val taskId = createDraft(customerId)
+        taskService.publishTask(taskId, customerId)
+
+        assertFailsWith<IllegalStateException> {
+            taskService.publishTask(taskId, customerId)
+        }
+    }
+
+    private fun createCustomer(): Long {
+        val user = User("test-${UUID.randomUUID()}@example.test", "test-hash", UserRole.CUSTOMER)
+        return assertNotNull(userRepository.saveAndFlush(user).id)
+    }
+
+    private fun createDraft(customerId: Long): Long {
+        val task = taskService.createDraft(customerId, "Бот для записи", "Подтверждать заявки")
+        return assertNotNull(task.id)
+    }
+}
