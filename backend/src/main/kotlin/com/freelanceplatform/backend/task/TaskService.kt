@@ -44,4 +44,10 @@ class TaskService(
         task.publish()
         return task
     }
+
+
+    @Transactional(readOnly = true)
+    fun listPublishedTasks(): List<Task>{
+        return taskRepository.findAllByStatus(TaskStatus.PUBLISHED)
+    }
 }

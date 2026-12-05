@@ -12,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional
 import java.util.UUID
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 
 @SpringBootTest
@@ -25,17 +26,16 @@ class TaskPublicationIntegrationTest @Autowired constructor(
     private lateinit var entityManager: EntityManager
 
     @Test
-    fun `author publishes an existing draft`() {
+    fun `draft appears in feed after publication`() {
         val customerId = createCustomer()
         val taskId = createDraft(customerId)
-
+        assertFalse(taskService.listPublishedTasks().any { it.id == taskId })
         taskService.publishTask(taskId, customerId)
         entityManager.flush()
         entityManager.clear()
-
-        val task = taskRepository.findById(taskId).orElseThrow()
-        assertEquals(TaskStatus.PUBLISHED, task.status)
-        assertEquals(customerId, task.customerId)
+        val published = taskService.listPublishedTasks().single { it.id == taskId }
+        assertEquals(TaskStatus.PUBLISHED, published.status)
+        assertEquals(customerId, published.customerId)
     }
 
     @Test

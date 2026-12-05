@@ -33,6 +33,8 @@ class Task(
 
     internal fun publish() {
         check(status == TaskStatus.DRAFT) { "Only drafts can be published" }
+        check(!title.isNullOrBlank()) {"title is required"}
+        check(!description.isNullOrBlank()) {"description is required"}
         status = TaskStatus.PUBLISHED
     }
 }

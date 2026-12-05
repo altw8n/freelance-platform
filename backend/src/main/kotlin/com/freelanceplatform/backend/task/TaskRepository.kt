@@ -7,4 +7,6 @@ import org.springframework.data.jpa.repository.Lock
 interface TaskRepository : JpaRepository<Task, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     fun findByIdAndCustomerId(id: Long, customerId: Long): Task?
+
+    fun findAllByStatus(status: TaskStatus): List<Task>
 }
