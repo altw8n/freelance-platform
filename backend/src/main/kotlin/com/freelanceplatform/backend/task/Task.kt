@@ -32,9 +32,12 @@ class Task(
         protected set
 
     internal fun publish() {
-        check(status == TaskStatus.DRAFT) { "Only drafts can be published" }
-        check(!title.isNullOrBlank()) {"title is required"}
-        check(!description.isNullOrBlank()) {"description is required"}
+        if (status != TaskStatus.DRAFT) {
+            throw TaskPublicationException("Only drafts can be published")
+        }
+        if (title.isNullOrBlank() || description.isNullOrBlank()) {
+            throw TaskPublicationException("A title and description are required")
+        }
         status = TaskStatus.PUBLISHED
     }
 }

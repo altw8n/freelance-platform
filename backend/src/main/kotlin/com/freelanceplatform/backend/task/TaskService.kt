@@ -38,9 +38,8 @@ class TaskService(
 
     @Transactional
     fun publishTask(taskId: Long, customerId: Long): Task {
-        val task = requireNotNull(taskRepository.findByIdAndCustomerId(taskId, customerId)) {
-            "Task not found for this customer"
-        }
+        val task = taskRepository.findByIdAndCustomerId(taskId, customerId)
+            ?: throw TaskNotFoundException()
         task.publish()
         return task
     }
@@ -49,5 +48,33 @@ class TaskService(
     @Transactional(readOnly = true)
     fun listPublishedTasks(): List<Task>{
         return taskRepository.findAllByStatus(TaskStatus.PUBLISHED)
+    }
+
+    @Transactional
+    fun updateDraft(
+        taskId: Long,
+        customerId: Long,
+        title: String?,
+        description: String?,
+    ): Task {
+        val task = taskRepository.findByIdAndCustomerId(taskId, customerId) ?: throw TaskNotFoundException()
+
+        if (task.status != TaskStatus.DRAFT) {
+            throw TaskEditConflictException("Only drafts can be edited")
+        }
+
+        val updatedTitle = (title ?: task.title)?.trim()?.takeIf { it.isNotEmpty() }
+        val updatedDescription =
+            (description ?: task.description)?.trim()?.takeIf { it.isNotEmpty() }
+
+        require(updatedTitle != null || updatedDescription != null) {
+            "A draft needs a title or a description"
+        }
+        require(updatedTitle == null || updatedTitle.length <= 255) {
+            "The title must be at most 255 characters"
+        }
+        task.title = updatedTitle
+        task.description = updatedDescription
+        return task
     }
 }

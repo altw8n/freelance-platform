@@ -1,5 +1,6 @@
 package com.freelanceplatform.backend.account
 
+import jakarta.servlet.DispatcherType
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.http.HttpMethod
@@ -41,9 +42,11 @@ class SecurityConfig {
             .authenticationProvider(provider)
             .authorizeHttpRequests { requests ->
                 requests
+                    .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                     .requestMatchers(HttpMethod.GET, "/api/accounts/csrf").permitAll()
                     .requestMatchers(HttpMethod.POST, "/api/accounts/register", "/api/accounts/login").permitAll()
-                    .requestMatchers(HttpMethod.POST, "/api/tasks").hasRole("CUSTOMER")
+                    .requestMatchers(HttpMethod.POST, "/api/tasks", "/api/tasks/{id}/publish").hasRole("CUSTOMER")
+                    .requestMatchers(HttpMethod.PATCH, "/api/tasks/{id}").hasRole("CUSTOMER")
                     .anyRequest().authenticated()
             }
             .exceptionHandling { errors ->
