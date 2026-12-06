@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, Navigate, NavLink, Route, Routes, useNavigate } from 'react-router'
 import { AccountForm } from './features/account/AccountForm'
 import { getCurrentAccount, roleNames, signOut, type Account } from './features/account/accountApi'
+import { ProfilePage } from './features/profile/ProfilePage'
 import { DraftEditor, EditDraftPage } from './features/tasks/DraftEditor'
 import { TaskListPage } from './features/tasks/TaskListPage'
 import './App.css'
@@ -66,6 +67,7 @@ export default function App() {
   }
 
   const isCustomer = account.role === 'CUSTOMER'
+  const isFreelancer = account.role === 'FREELANCER'
   return (
     <>
       <header className="site-header">
@@ -74,6 +76,7 @@ export default function App() {
           <nav aria-label="Разделы">
             <NavLink to="/tasks" end>Лента</NavLink>
             {isCustomer && <NavLink to="/tasks/mine">Мои задачи</NavLink>}
+            {isFreelancer && <NavLink to="/profile">Мой профиль</NavLink>}
           </nav>
           <div className="session-controls">
             <span className="session-email">{account.email} · {roleNames[account.role]}</span>
@@ -89,6 +92,7 @@ export default function App() {
         {isCustomer && <Route path="/tasks/mine" element={<TaskListPage key="mine" mine />} />}
         {isCustomer && <Route path="/tasks/new" element={<DraftEditor />} />}
         {isCustomer && <Route path="/tasks/:id/edit" element={<EditDraftPage />} />}
+        {isFreelancer && <Route path="/profile" element={<ProfilePage />} />}
         <Route path="*" element={<Navigate to="/tasks" replace />} />
       </Routes>
     </>

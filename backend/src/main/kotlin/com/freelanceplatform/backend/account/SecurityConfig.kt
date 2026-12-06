@@ -48,6 +48,8 @@ class SecurityConfig {
                     .requestMatchers(HttpMethod.POST, "/api/tasks", "/api/tasks/{id}/publish").hasRole("CUSTOMER")
                     .requestMatchers(HttpMethod.PATCH, "/api/tasks/{id}").hasRole("CUSTOMER")
                     .requestMatchers(HttpMethod.GET, "/api/tasks/mine").hasRole("CUSTOMER")
+                    .requestMatchers(HttpMethod.GET, "/api/freelancer-profiles/me").hasRole("FREELANCER")
+                    .requestMatchers(HttpMethod.PUT, "/api/freelancer-profiles/me").hasRole("FREELANCER")
                     .anyRequest().authenticated()
             }
             .exceptionHandling { errors ->
