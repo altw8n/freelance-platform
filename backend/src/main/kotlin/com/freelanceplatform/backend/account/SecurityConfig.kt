@@ -43,6 +43,7 @@ class SecurityConfig {
                 requests
                     .requestMatchers(HttpMethod.GET, "/api/accounts/csrf").permitAll()
                     .requestMatchers(HttpMethod.POST, "/api/accounts/register", "/api/accounts/login").permitAll()
+                    .requestMatchers(HttpMethod.POST, "/api/tasks").hasRole("CUSTOMER")
                     .anyRequest().authenticated()
             }
             .exceptionHandling { errors ->
