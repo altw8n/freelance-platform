@@ -1,0 +1,50 @@
+.draft-page {
+  width: min(100% - 2rem, 36rem);
+  margin-inline: auto;
+  padding-block: clamp(2.5rem, 8vw, 5rem);
+}
+
+.draft-page h1 {
+  margin: 0 0 1.5rem;
+  font-size: clamp(2rem, 6vw, 3rem);
+  line-height: 1.1;
+}
+
+.draft-form {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.draft-form label {
+  font-weight: 600;
+}
+
+.draft-form input {
+  min-width: 0;
+  padding: 0.75rem;
+  border: 1px solid #7d8b99;
+  border-radius: 0.375rem;
+  background: #fff;
+  color: inherit;
+}
+
+.draft-form button {
+  justify-self: start;
+  padding: 0.75rem 1rem;
+  border: 0;
+  border-radius: 0.375rem;
+  background: #214e75;
+  color: #fff;
+  cursor: pointer;
+}
+
+.draft-form button:disabled {
+  background: #e4e9ef;
+  color: #465361;
+  cursor: default;
+}
+
+.draft-preview {
+  margin: 1.5rem 0 0;
+  overflow-wrap: anywhere;
+}
