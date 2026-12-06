@@ -50,6 +50,10 @@ class TaskService(
         return taskRepository.findAllByStatus(TaskStatus.PUBLISHED)
     }
 
+    @Transactional(readOnly = true)
+    fun listCustomerTasks(customerId: Long): List<Task> =
+        taskRepository.findAllByCustomerIdOrderByIdDesc(customerId)
+
     @Transactional
     fun updateDraft(
         taskId: Long,

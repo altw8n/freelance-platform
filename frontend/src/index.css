@@ -1,23 +1,97 @@
 :root {
-  font-family: system-ui, sans-serif;
+  font-family: 'IBM Plex Sans', system-ui, sans-serif;
   line-height: 1.5;
-  color: #152534;
-  background: #f5f7fa;
+  color: var(--text);
+  background: var(--surface);
+  color-scheme: light;
+  --surface: #fff;
+  --text: #17191d;
+  --secondary-text: #505763;
+  --line: #dce0e6;
+  --input-line: #858e9a;
+  --accent: #245cbb;
+  --action: #242a33;
+  --action-hover: #11151c;
+  --tint: #f5f6f8;
+  --selection: #e7efff;
+  --error: #982631;
+  --error-background: #fff2f1;
+  --control-radius: 0.5rem;
+  --card-radius: 0.75rem;
 }
 
-*, *::before, *::after {
-  box-sizing: border-box;
-}
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; }
+button, input, textarea { font: inherit; }
 
-body {
-  margin: 0;
-}
-
-button, input {
-  font: inherit;
+a {
+  color: var(--text);
+  text-underline-offset: 0.2em;
 }
 
 :focus-visible {
-  outline: 2px solid #214e75;
+  outline: 2px solid var(--accent);
   outline-offset: 3px;
+}
+
+::selection { background: var(--selection); }
+
+h1, h2, h3, p { margin: 0; }
+
+h1 {
+  font-size: clamp(2rem, 3.8vw, 2.7rem);
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+}
+
+h2, h3 {
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+button, .button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0.56rem 1rem;
+  border: 1px solid transparent;
+  border-radius: var(--control-radius);
+  background: var(--action);
+  color: var(--surface);
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+button:hover:not(:disabled), .button:hover { background: var(--action-hover); }
+
+button.secondary {
+  border-color: var(--input-line);
+  background: var(--surface);
+  color: var(--text);
+}
+
+button.secondary:hover:not(:disabled) { background: var(--tint); }
+
+button:disabled {
+  border-color: var(--line);
+  background: var(--tint);
+  color: var(--secondary-text);
+  cursor: default;
+}
+
+button.text-button {
+  background: transparent;
+  color: var(--text);
+  padding-inline: 0.65rem;
+}
+
+button.text-button:hover:not(:disabled) {
+  background: var(--tint);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
 }

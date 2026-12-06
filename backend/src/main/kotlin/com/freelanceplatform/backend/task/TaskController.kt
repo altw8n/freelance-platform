@@ -27,20 +27,13 @@ class TaskController(
         principal: Principal,
         @RequestBody request: CreateTaskRequest,
     ): TaskResponse {
-        val customer = userRepository.findByEmail(principal.name) ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED)
-
         val task = taskService.createDraft(
-            customerId = checkNotNull(customer.id),
+            customerId = currentUserId(principal),
             title = request.title,
             description = request.description,
         )
 
-        return TaskResponse(
-            id = checkNotNull(task.id),
-            title = task.title,
-            description = task.description,
-            status = task.status,
-        )
+        return toResponse(task)
     }
 
     @PostMapping("/{id}/publish")
@@ -48,25 +41,27 @@ class TaskController(
         @PathVariable("id") taskId: Long,
         principal: Principal,
     ): TaskResponse {
-        val customer = userRepository.findByEmail(principal.name)
-            ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED)
-
         val task = taskService.publishTask(
             taskId = taskId,
-            customerId = checkNotNull(customer.id),
+            customerId = currentUserId(principal),
         )
 
-        return TaskResponse(
-            id = checkNotNull(task.id),
-            title = task.title,
-            description = task.description,
-            status = task.status,
-        )
+        return toResponse(task)
     }
 
     @GetMapping
     fun listPublishedTasks(): List<TaskResponse> =
         taskService.listPublishedTasks().map(::toResponse)
+
+    @GetMapping("/mine")
+    fun listMyTasks(principal: Principal): List<TaskResponse> =
+        taskService.listCustomerTasks(currentUserId(principal)).map(::toResponse)
+
+    private fun currentUserId(principal: Principal): Long {
+        val user = userRepository.findByEmail(principal.name)
+            ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED)
+        return checkNotNull(user.id)
+    }
 
     private fun toResponse(task: Task): TaskResponse =
         TaskResponse(
@@ -82,11 +77,9 @@ class TaskController(
         principal: Principal,
         @RequestBody request: UpdateTaskRequest,
     ): TaskResponse {
-        val customer = userRepository.findByEmail(principal.name) ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED)
-
         val task = taskService.updateDraft(
             taskId = taskId,
-            customerId = checkNotNull(customer.id),
+            customerId = currentUserId(principal),
             title = request.title,
             description = request.description,
         )

@@ -50,6 +50,25 @@ class TaskPublicationIntegrationTest @Autowired constructor(
     }
 
     @Test
+    fun `my tasks includes drafts and publications only for the current customer`() {
+        val customerId = createCustomer()
+        val publishedId = createDraft(customerId)
+        taskService.publishTask(publishedId, customerId)
+        val draftId = createDraft(customerId)
+
+        val otherCustomerId = createCustomer()
+        createDraft(otherCustomerId)
+        taskService.publishTask(createDraft(otherCustomerId), otherCustomerId)
+
+        entityManager.flush()
+        entityManager.clear()
+
+        val myTasks = taskService.listCustomerTasks(customerId)
+        assertEquals(listOf(draftId, publishedId), myTasks.map { it.id })
+        assertEquals(listOf(TaskStatus.DRAFT, TaskStatus.PUBLISHED), myTasks.map { it.status })
+    }
+
+    @Test
     fun `an already published task cannot be published again`() {
         val customerId = createCustomer()
         val taskId = createDraft(customerId)

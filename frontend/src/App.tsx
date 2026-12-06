@@ -1,34 +1,96 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState } from 'react'
+import { Link, Navigate, NavLink, Route, Routes, useNavigate } from 'react-router'
+import { AccountForm } from './features/account/AccountForm'
+import { getCurrentAccount, roleNames, signOut, type Account } from './features/account/accountApi'
+import { DraftEditor, EditDraftPage } from './features/tasks/DraftEditor'
+import { TaskListPage } from './features/tasks/TaskListPage'
 import './App.css'
 
 export default function App() {
-  const [title, setTitle] = useState('')
-  const [previewTitle, setPreviewTitle] = useState('')
+  const navigate = useNavigate()
+  const [account, setAccount] = useState<Account | null | undefined>(undefined)
+  const [loadError, setLoadError] = useState(false)
+  const [attempt, setAttempt] = useState(0)
+  const [signingOut, setSigningOut] = useState(false)
+  const [signOutError, setSignOutError] = useState(false)
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    setPreviewTitle(title.trim())
+  useEffect(() => {
+    const controller = new AbortController()
+    getCurrentAccount(controller.signal).then((user) => {
+      if (!controller.signal.aborted) setAccount(user)
+    }).catch(() => {
+      if (!controller.signal.aborted) setLoadError(true)
+    })
+    return () => controller.abort()
+  }, [attempt])
+
+  async function handleSignOut() {
+    setSigningOut(true)
+    setSignOutError(false)
+    try {
+      await signOut()
+      setAccount(null)
+      navigate('/login', { replace: true })
+    } catch {
+      setSignOutError(true)
+    } finally {
+      setSigningOut(false)
+    }
   }
 
+  if (loadError) {
+    return (
+      <main className="workspace workspace-narrow">
+        <h1>Не удалось подключиться</h1>
+        <p>Проверьте, работает ли сервер, и попробуйте ещё раз.</p>
+        <button type="button" onClick={() => {
+          setLoadError(false)
+          setAttempt(attempt + 1)
+        }}>Повторить</button>
+      </main>
+    )
+  }
+
+  if (account === undefined) {
+    return <main className="workspace" role="status">Проверяем сессию…</main>
+  }
+
+  if (account === null) {
+    return (
+      <Routes>
+        <Route path="/login" element={<AccountForm key="login" mode="login" onSignIn={setAccount} />} />
+        <Route path="/register" element={<AccountForm key="register" mode="register" onSignIn={setAccount} />} />
+        <Route path="*" element={<Navigate to="/login" replace />} />
+      </Routes>
+    )
+  }
+
+  const isCustomer = account.role === 'CUSTOMER'
   return (
-    <main className="draft-page">
-      <h1>Новая задача</h1>
-
-      <form className="draft-form" onSubmit={handleSubmit}>
-        <label htmlFor="task-title">Название задачи</label>
-        <input
-          id="task-title"
-          value={title}
-          onChange={(event) => setTitle(event.target.value)}
-        />
-        <button type="submit" disabled={title.trim() === ''}>
-          Показать название
-        </button>
-      </form>
-
-      <p className="draft-preview" role="status">
-        {previewTitle && <>Название черновика: <strong>{previewTitle}</strong></>}
-      </p>
-    </main>
+    <>
+      <header className="site-header">
+        <div className="header-layout">
+          <Link className="wordmark" to="/tasks">Платформа цифровых задач</Link>
+          <nav aria-label="Разделы">
+            <NavLink to="/tasks" end>Лента</NavLink>
+            {isCustomer && <NavLink to="/tasks/mine">Мои задачи</NavLink>}
+          </nav>
+          <div className="session-controls">
+            <span className="session-email">{account.email} · {roleNames[account.role]}</span>
+            <button type="button" className="secondary" disabled={signingOut} onClick={() => void handleSignOut()}>
+              {signingOut ? 'Выходим…' : 'Выйти'}
+            </button>
+          </div>
+        </div>
+      </header>
+      {signOutError && <p className="workspace error-message" role="alert">Не удалось выйти. Попробуйте ещё раз.</p>}
+      <Routes>
+        <Route path="/tasks" element={<TaskListPage key="feed" mine={false} />} />
+        {isCustomer && <Route path="/tasks/mine" element={<TaskListPage key="mine" mine />} />}
+        {isCustomer && <Route path="/tasks/new" element={<DraftEditor />} />}
+        {isCustomer && <Route path="/tasks/:id/edit" element={<EditDraftPage />} />}
+        <Route path="*" element={<Navigate to="/tasks" replace />} />
+      </Routes>
+    </>
   )
 }

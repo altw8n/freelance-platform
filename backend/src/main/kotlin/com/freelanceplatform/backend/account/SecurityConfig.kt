@@ -47,6 +47,7 @@ class SecurityConfig {
                     .requestMatchers(HttpMethod.POST, "/api/accounts/register", "/api/accounts/login").permitAll()
                     .requestMatchers(HttpMethod.POST, "/api/tasks", "/api/tasks/{id}/publish").hasRole("CUSTOMER")
                     .requestMatchers(HttpMethod.PATCH, "/api/tasks/{id}").hasRole("CUSTOMER")
+                    .requestMatchers(HttpMethod.GET, "/api/tasks/mine").hasRole("CUSTOMER")
                     .anyRequest().authenticated()
             }
             .exceptionHandling { errors ->

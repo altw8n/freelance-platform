@@ -9,4 +9,6 @@ interface TaskRepository : JpaRepository<Task, Long> {
     fun findByIdAndCustomerId(id: Long, customerId: Long): Task?
 
     fun findAllByStatus(status: TaskStatus): List<Task>
+
+    fun findAllByCustomerIdOrderByIdDesc(customerId: Long): List<Task>
 }
