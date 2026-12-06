@@ -31,12 +31,29 @@ class Task(
     var status: TaskStatus = TaskStatus.DRAFT
         protected set
 
+    @field:Enumerated(EnumType.STRING)
+    @field:Column(name = "budget_type", nullable = false, length = 32)
+    var budgetType: TaskBudgetType = TaskBudgetType.UNSPECIFIED
+        protected set
+
+    @field:Column(name = "budget_amount")
+    var budgetAmount: Int? = null
+        protected set
+
+    internal fun updateBudget(budget: TaskBudget) {
+        budgetType = budget.type
+        budgetAmount = budget.amount
+    }
+
     internal fun publish() {
         if (status != TaskStatus.DRAFT) {
             throw TaskPublicationException("Only drafts can be published")
         }
         if (title.isNullOrBlank() || description.isNullOrBlank()) {
             throw TaskPublicationException("A title and description are required")
+        }
+        if (budgetType == TaskBudgetType.UNSPECIFIED) {
+            throw TaskPublicationException("A task budget is required")
         }
         status = TaskStatus.PUBLISHED
     }

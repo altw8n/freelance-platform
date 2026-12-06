@@ -36,6 +36,34 @@ class TaskPublicationIntegrationTest @Autowired constructor(
         val published = taskService.listPublishedTasks().single { it.id == taskId }
         assertEquals(TaskStatus.PUBLISHED, published.status)
         assertEquals(customerId, published.customerId)
+        assertEquals(TaskBudgetType.FIXED, published.budgetType)
+        assertEquals(30_000, published.budgetAmount)
+    }
+
+    @Test
+    fun `draft without a budget cannot be published`() {
+        val customerId = createCustomer()
+        val draft = taskService.createDraft(customerId, "Бот для записи", "Подтверждать заявки")
+        val taskId = assertNotNull(draft.id)
+
+        assertFailsWith<TaskPublicationException> { taskService.publishTask(taskId, customerId) }
+        assertEquals(TaskStatus.DRAFT, draft.status)
+    }
+
+    @Test
+    fun `switching to open offers removes the amount and allows publication`() {
+        val customerId = createCustomer()
+        val taskId = createDraft(customerId)
+
+        taskService.updateDraft(taskId, customerId, null, null, TaskBudget(TaskBudgetType.OPEN_TO_OFFERS))
+        taskService.publishTask(taskId, customerId)
+        entityManager.flush()
+        entityManager.clear()
+
+        val published = taskRepository.findById(taskId).orElseThrow()
+        assertEquals(TaskStatus.PUBLISHED, published.status)
+        assertEquals(TaskBudgetType.OPEN_TO_OFFERS, published.budgetType)
+        assertEquals(null, published.budgetAmount)
     }
 
     @Test
@@ -85,7 +113,9 @@ class TaskPublicationIntegrationTest @Autowired constructor(
     }
 
     private fun createDraft(customerId: Long): Long {
-        val task = taskService.createDraft(customerId, "Бот для записи", "Подтверждать заявки")
+        val task = taskService.createDraft(
+            customerId, "Бот для записи", "Подтверждать заявки", TaskBudget(TaskBudgetType.FIXED, 30_000),
+        )
         return assertNotNull(task.id)
     }
 }

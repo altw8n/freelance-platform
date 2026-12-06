@@ -191,6 +191,16 @@
 
 .task-item.expanded { background: var(--tint); }
 .task-description { max-width: 70ch; white-space: pre-wrap; }
+.task-budget { font-weight: 600; }
+
+.budget-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  margin-bottom: 0.75rem;
+}
+
+.budget-option input { margin-top: 0.3rem; accent-color: var(--accent); }
 
 .task-disclosure {
   justify-self: end;

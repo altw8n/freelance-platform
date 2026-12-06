@@ -12,7 +12,7 @@ class TaskService(
     private val taskRepository: TaskRepository,
 ) {
     @Transactional
-    fun createDraft(customerId: Long, title: String?, description: String?): Task {
+    fun createDraft(customerId: Long, title: String?, description: String?, budget: TaskBudget? = null): Task {
         val customer = requireNotNull(userRepository.findByIdOrNull(customerId)) {
             "Customer not found"
         }
@@ -32,7 +32,7 @@ class TaskService(
                 customerId = customerId,
                 title = draftTitle,
                 description = draftDescription,
-            ),
+            ).also { task -> budget?.let(task::updateBudget) },
         )
     }
 
@@ -60,6 +60,7 @@ class TaskService(
         customerId: Long,
         title: String?,
         description: String?,
+        budget: TaskBudget? = null,
     ): Task {
         val task = taskRepository.findByIdAndCustomerId(taskId, customerId) ?: throw TaskNotFoundException()
 
@@ -79,6 +80,7 @@ class TaskService(
         }
         task.title = updatedTitle
         task.description = updatedDescription
+        budget?.let(task::updateBudget)
         return task
     }
 }

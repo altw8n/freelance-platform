@@ -2,6 +2,10 @@ import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router'
 import { listTasks, taskErrorMessage, type Task } from './tasksApi'
 
+const budgetCurrency = new Intl.NumberFormat('ru-RU', {
+  style: 'currency', currency: 'RUB', maximumFractionDigits: 0,
+})
+
 export function TaskListPage({ mine }: { mine: boolean }) {
   const { state } = useLocation()
   const [tasks, setTasks] = useState<Task[] | null>(null)
@@ -69,6 +73,8 @@ function TaskItem({ task, grouped }: { task: Task; grouped: boolean }) {
   return (
     <li className={expanded ? 'task-item expanded' : 'task-item'}>
       <Heading>{task.title ?? 'Без названия'}</Heading>
+      {task.budget?.type === 'FIXED' && <p className="task-budget">{budgetCurrency.format(task.budget.amount)}</p>}
+      {task.budget?.type === 'OPEN_TO_OFFERS' && <p className="task-budget">Жду предложений по бюджету</p>}
       {description && <p id={descriptionId} className="task-description">{expanded ? description : preview}</p>}
       {isDraft ? (
         <Link className="task-edit" to={`/tasks/${task.id}/edit`}>Редактировать</Link>

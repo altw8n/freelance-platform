@@ -31,6 +31,7 @@ class TaskController(
             customerId = currentUserId(principal),
             title = request.title,
             description = request.description,
+            budget = request.budget?.toBudget(),
         )
 
         return toResponse(task)
@@ -69,6 +70,7 @@ class TaskController(
             title = task.title,
             description = task.description,
             status = task.status,
+            budget = TaskBudget(task.budgetType, task.budgetAmount),
         )
 
     @PatchMapping("/{id}")
@@ -82,6 +84,7 @@ class TaskController(
             customerId = currentUserId(principal),
             title = request.title,
             description = request.description,
+            budget = request.budget?.toBudget(),
         )
         return toResponse(task)
     }
