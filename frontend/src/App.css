@@ -193,6 +193,17 @@
 .task-description { max-width: 70ch; white-space: pre-wrap; }
 .task-budget { font-weight: 600; }
 
+.task-details {
+  display: grid;
+  gap: 1rem;
+}
+
+.task-details h1 { margin-bottom: 0; }
+.task-details-section { margin-top: 1rem; }
+.task-details-section > h2 { margin-bottom: 0.75rem; }
+.application-profile summary { cursor: pointer; }
+.application-profile > :not(summary) { margin-top: 0.35rem; }
+
 .budget-option {
   display: flex;
   align-items: flex-start;

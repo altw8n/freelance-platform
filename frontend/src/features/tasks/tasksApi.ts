@@ -4,6 +4,19 @@ export type TaskBudget =
   | { type: 'UNSPECIFIED' | 'OPEN_TO_OFFERS' }
   | { type: 'FIXED'; amount: number }
 
+const rubles = new Intl.NumberFormat('ru-RU', {
+  style: 'currency', currency: 'RUB', maximumFractionDigits: 0,
+})
+
+export function formatRubles(amount: number): string {
+  return rubles.format(amount)
+}
+
+export function budgetLabel(budget?: TaskBudget): string | undefined {
+  if (budget?.type === 'FIXED') return formatRubles(budget.amount)
+  if (budget?.type === 'OPEN_TO_OFFERS') return 'Жду предложений по бюджету'
+}
+
 export type Task = {
   id: number
   title: string | null

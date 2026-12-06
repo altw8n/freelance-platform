@@ -4,6 +4,7 @@ import { AccountForm } from './features/account/AccountForm'
 import { getCurrentAccount, roleNames, signOut, type Account } from './features/account/accountApi'
 import { ProfilePage } from './features/profile/ProfilePage'
 import { DraftEditor, EditDraftPage } from './features/tasks/DraftEditor'
+import { TaskDetailsPage } from './features/tasks/TaskDetailsPage'
 import { TaskListPage } from './features/tasks/TaskListPage'
 import './App.css'
 
@@ -89,6 +90,7 @@ export default function App() {
       {signOutError && <p className="workspace error-message" role="alert">Не удалось выйти. Попробуйте ещё раз.</p>}
       <Routes>
         <Route path="/tasks" element={<TaskListPage key="feed" mine={false} />} />
+        <Route path="/tasks/:id" element={<TaskDetailsPage />} />
         {isCustomer && <Route path="/tasks/mine" element={<TaskListPage key="mine" mine />} />}
         {isCustomer && <Route path="/tasks/new" element={<DraftEditor />} />}
         {isCustomer && <Route path="/tasks/:id/edit" element={<EditDraftPage />} />}

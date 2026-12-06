@@ -1,6 +1,8 @@
 package com.freelanceplatform.backend.task
 
 import com.freelanceplatform.backend.account.UserRepository
+import com.freelanceplatform.backend.account.UserRole
+import com.freelanceplatform.backend.application.TaskApplicationService
 import java.security.Principal
 import org.springframework.http.HttpStatus
 import org.springframework.http.ProblemDetail
@@ -20,6 +22,7 @@ import org.springframework.web.server.ResponseStatusException
 class TaskController(
     private val taskService: TaskService,
     private val userRepository: UserRepository,
+    private val applicationService: TaskApplicationService,
 ) {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
@@ -53,6 +56,23 @@ class TaskController(
     @GetMapping
     fun listPublishedTasks(): List<TaskResponse> =
         taskService.listPublishedTasks().map(::toResponse)
+
+    @GetMapping("/{id}")
+    fun getPublishedTask(@PathVariable("id") taskId: Long, principal: Principal): TaskDetailsResponse {
+        val task = taskService.getPublishedTask(taskId)
+        val user = userRepository.findByEmail(principal.name)
+            ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED)
+        val userId = checkNotNull(user.id)
+        return TaskDetailsResponse(
+            task = toResponse(task),
+            isOwner = task.customerId == userId,
+            applicationState = if (user.role == UserRole.FREELANCER) {
+                applicationService.stateForFreelancer(taskId, userId)
+            } else {
+                null
+            },
+        )
+    }
 
     @GetMapping("/mine")
     fun listMyTasks(principal: Principal): List<TaskResponse> =

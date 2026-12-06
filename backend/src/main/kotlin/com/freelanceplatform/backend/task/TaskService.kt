@@ -54,6 +54,11 @@ class TaskService(
     fun listCustomerTasks(customerId: Long): List<Task> =
         taskRepository.findAllByCustomerIdOrderByIdDesc(customerId)
 
+    @Transactional(readOnly = true)
+    fun getPublishedTask(taskId: Long): Task =
+        taskRepository.findByIdAndStatus(taskId, TaskStatus.PUBLISHED)
+            ?: throw TaskNotFoundException()
+
     @Transactional
     fun updateDraft(
         taskId: Long,

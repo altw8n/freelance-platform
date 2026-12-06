@@ -1,10 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router'
-import { listTasks, taskErrorMessage, type Task } from './tasksApi'
-
-const budgetCurrency = new Intl.NumberFormat('ru-RU', {
-  style: 'currency', currency: 'RUB', maximumFractionDigits: 0,
-})
+import { budgetLabel, listTasks, taskErrorMessage, type Task } from './tasksApi'
 
 export function TaskListPage({ mine }: { mine: boolean }) {
   const { state } = useLocation()
@@ -69,12 +65,16 @@ function TaskItem({ task, grouped }: { task: Task; grouped: boolean }) {
   const preview = hasPreview ? characters.slice(0, 180).join('').split('\n').slice(0, 3).join('\n').trimEnd() + '…' : description
   const descriptionId = `task-description-${task.id}`
   const Heading = grouped ? 'h3' : 'h2'
+  const budget = budgetLabel(task.budget)
 
   return (
     <li className={expanded ? 'task-item expanded' : 'task-item'}>
-      <Heading>{task.title ?? 'Без названия'}</Heading>
-      {task.budget?.type === 'FIXED' && <p className="task-budget">{budgetCurrency.format(task.budget.amount)}</p>}
-      {task.budget?.type === 'OPEN_TO_OFFERS' && <p className="task-budget">Жду предложений по бюджету</p>}
+      <Heading>
+        {isDraft ? (task.title ?? 'Без названия') : (
+          <Link to={`/tasks/${task.id}`}>{task.title ?? 'Без названия'}</Link>
+        )}
+      </Heading>
+      {budget && <p className="task-budget">{budget}</p>}
       {description && <p id={descriptionId} className="task-description">{expanded ? description : preview}</p>}
       {isDraft ? (
         <Link className="task-edit" to={`/tasks/${task.id}/edit`}>Редактировать</Link>
