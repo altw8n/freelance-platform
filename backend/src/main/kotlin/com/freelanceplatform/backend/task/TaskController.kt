@@ -67,7 +67,7 @@ class TaskController(
             task = toResponse(task),
             isOwner = task.customerId == userId,
             applicationState = if (user.role == UserRole.FREELANCER) {
-                applicationService.stateForFreelancer(taskId, userId)
+                applicationService.stateForFreelancer(task, userId)
             } else {
                 null
             },

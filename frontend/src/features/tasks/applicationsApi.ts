@@ -5,7 +5,7 @@ import type { ProfileResponse } from '../profile/profileApi'
 export type TaskDetails = {
   task: Task
   isOwner: boolean
-  applicationState: 'AVAILABLE' | 'PROFILE_REQUIRED' | 'SENT' | null
+  applicationState: 'AVAILABLE' | 'PROFILE_REQUIRED' | 'SENT' | 'SELECTED' | 'NOT_SELECTED' | 'CLOSED' | null
 }
 
 export type ApplicationInput = {
@@ -17,6 +17,7 @@ export type ApplicationInput = {
 export type TaskApplication = ApplicationInput & {
   id: number
   profile: ProfileResponse
+  selected: boolean
 }
 
 export async function getTaskDetails(id: string, signal: AbortSignal): Promise<TaskDetails> {
@@ -34,4 +35,8 @@ export async function sendApplication(id: string, input: ApplicationInput): Prom
     method: 'POST',
     ...jsonBody(input),
   })
+}
+
+export async function selectApplication(taskId: string, applicationId: number): Promise<void> {
+  await writeRequest(`/api/tasks/${taskId}/applications/${applicationId}/selection`, { method: 'PUT' })
 }

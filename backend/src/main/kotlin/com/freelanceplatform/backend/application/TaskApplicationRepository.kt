@@ -3,6 +3,7 @@ package com.freelanceplatform.backend.application
 import com.freelanceplatform.backend.profile.FreelancerProfileResponse
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Repository
+import kotlin.jvm.optionals.getOrNull
 
 @Repository
 class TaskApplicationRepository(
@@ -29,17 +30,25 @@ class TaskApplicationRepository(
             .param("terms", request.terms.trim())
             .update() == 1
 
-    fun exists(taskId: Long, freelancerId: Long): Boolean =
+    fun findApplicationId(taskId: Long, freelancerId: Long): Long? =
         jdbc.sql(
             """
-            SELECT EXISTS (
-                SELECT 1 FROM task_applications
-                WHERE task_id = :taskId AND freelancer_id = :freelancerId
-            )
+            SELECT id FROM task_applications
+            WHERE task_id = :taskId AND freelancer_id = :freelancerId
             """.trimIndent(),
         )
             .param("taskId", taskId)
             .param("freelancerId", freelancerId)
+            .query(Long::class.javaObjectType)
+            .optional()
+            .getOrNull()
+
+    fun belongsToTask(taskId: Long, applicationId: Long): Boolean =
+        jdbc.sql(
+            "SELECT EXISTS (SELECT 1 FROM task_applications WHERE task_id = :taskId AND id = :applicationId)",
+        )
+            .param("taskId", taskId)
+            .param("applicationId", applicationId)
             .query(Boolean::class.javaObjectType)
             .single()
 

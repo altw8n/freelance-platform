@@ -12,5 +12,8 @@ interface TaskRepository : JpaRepository<Task, Long> {
 
     fun findByIdAndStatus(id: Long, status: TaskStatus): Task?
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    fun findLockedByIdAndStatus(id: Long, status: TaskStatus): Task?
+
     fun findAllByCustomerIdOrderByIdDesc(customerId: Long): List<Task>
 }

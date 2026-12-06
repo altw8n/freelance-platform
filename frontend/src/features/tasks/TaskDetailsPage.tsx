@@ -2,12 +2,18 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router'
 import { ApiError } from '../../api'
 import {
-  getTaskDetails, listApplications, sendApplication,
+  getTaskDetails, listApplications, selectApplication, sendApplication,
   type TaskApplication, type TaskDetails,
 } from './applicationsApi'
 import { budgetLabel, formatRubles } from './tasksApi'
 
 const maxInteger = 2_147_483_647
+const applicationStatus: Partial<Record<NonNullable<TaskDetails['applicationState']>, string>> = {
+  SENT: 'Вы уже откликнулись на эту задачу.',
+  SELECTED: 'Заказчик выбрал вас для этой задачи.',
+  NOT_SELECTED: 'Заказчик выбрал другого исполнителя.',
+  CLOSED: 'Заказчик уже выбрал исполнителя. Приём откликов завершён.',
+}
 
 export function TaskDetailsPage() {
   const { id } = useParams()
@@ -42,6 +48,7 @@ function TaskDetailsContent({ id }: { id: string }) {
 
   const { task, isOwner, applicationState } = details
   const budget = budgetLabel(task.budget)
+  const statusMessage = applicationState && applicationStatus[applicationState]
   return (
     <main className="workspace workspace-narrow task-details">
       <header>
@@ -50,7 +57,7 @@ function TaskDetailsContent({ id }: { id: string }) {
       </header>
       {budget && <p className="task-budget">Бюджет: {budget}</p>}
       {task.description && <p className="task-description">{task.description}</p>}
-      {applicationState === 'SENT' && <p className="notice" role="status">Вы уже откликнулись на эту задачу.</p>}
+      {statusMessage && <p className="notice" role="status">{statusMessage}</p>}
       {applicationState === 'PROFILE_REQUIRED' && (
         <p className="notice">Чтобы отправить отклик, <Link to="/profile">заполните профиль</Link>.</p>
       )}
@@ -133,6 +140,10 @@ function ApplicationsList({ id }: { id: string }) {
   const [applications, setApplications] = useState<TaskApplication[]>()
   const [error, setError] = useState(false)
   const [attempt, setAttempt] = useState(0)
+  const [confirmingId, setConfirmingId] = useState<number>()
+  const [selecting, setSelecting] = useState(false)
+  const [selectionError, setSelectionError] = useState('')
+  const hasSelection = applications?.some((application) => application.selected)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -143,6 +154,30 @@ function ApplicationsList({ id }: { id: string }) {
     })
     return () => controller.abort()
   }, [id, attempt])
+
+  async function confirmSelection(applicationId: number) {
+    if (selecting) return
+    setSelecting(true)
+    setSelectionError('')
+    try {
+      await selectApplication(id, applicationId)
+      setApplications((current) => current?.map((application) => ({
+        ...application,
+        selected: application.id === applicationId,
+      })))
+      setConfirmingId(undefined)
+    } catch (failure) {
+      if (failure instanceof ApiError && failure.status === 409) {
+        setConfirmingId(undefined)
+        setSelectionError('Исполнитель уже выбран. Обновляем отклики.')
+        setAttempt((current) => current + 1)
+      } else {
+        setSelectionError('Не удалось выбрать исполнителя. Попробуйте ещё раз.')
+      }
+    } finally {
+      setSelecting(false)
+    }
+  }
 
   return (
     <section className="task-details-section">
@@ -158,11 +193,13 @@ function ApplicationsList({ id }: { id: string }) {
       )}
       {!error && !applications && <p role="status">Загружаем отклики…</p>}
       {applications?.length === 0 && <p className="empty-state">Откликов пока нет.</p>}
+      {selectionError && <p className="error-message" role="alert">{selectionError}</p>}
       {applications && applications.length > 0 && (
         <ul className="task-list">
-          {applications.map(({ id, price, durationDays, terms, profile }) => (
-            <li key={id} className="task-item">
+          {applications.map(({ id: applicationId, price, durationDays, terms, profile, selected }) => (
+            <li key={applicationId} className={selected ? 'task-item expanded' : 'task-item'}>
               <h3>{[profile.lastName, profile.firstName, profile.middleName].filter(Boolean).join(' ')}</h3>
+              {selected && <p className="field-note" role="status">Исполнитель выбран</p>}
               <p className="task-budget">{formatRubles(price)} · Срок: {durationDays} дн.</p>
               <p className="task-description">{terms}</p>
               <details className="application-profile">
@@ -174,6 +211,29 @@ function ApplicationsList({ id }: { id: string }) {
                   <p className="field-note">Дополнительные сведения пока не заполнены.</p>
                 )}
               </details>
+              {!hasSelection && confirmingId === undefined && (
+                <div className="form-actions">
+                  <button type="button" className="secondary" onClick={() => {
+                    setSelectionError('')
+                    setConfirmingId(applicationId)
+                  }}>Выбрать исполнителя</button>
+                </div>
+              )}
+              {confirmingId === applicationId && (
+                <div>
+                  <p className="field-note">После подтверждения приём откликов завершится.</p>
+                  <div className="form-actions">
+                    <button type="button" disabled={selecting} onClick={() => void confirmSelection(applicationId)}>
+                      {selecting ? 'Сохраняем…' : 'Подтвердить выбор'}
+                    </button>
+                    <button type="button" className="secondary" disabled={selecting}
+                      onClick={() => {
+                        setConfirmingId(undefined)
+                        setSelectionError('')
+                      }}>Отмена</button>
+                  </div>
+                </div>
+              )}
             </li>
           ))}
         </ul>

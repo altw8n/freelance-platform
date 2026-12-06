@@ -13,6 +13,9 @@ enum class TaskApplicationState {
     AVAILABLE,
     PROFILE_REQUIRED,
     SENT,
+    SELECTED,
+    NOT_SELECTED,
+    CLOSED,
 }
 
 data class CreateTaskApplicationRequest(
@@ -37,4 +40,5 @@ data class TaskApplicationResponse(
     val durationDays: Int,
     val terms: String,
     val profile: FreelancerProfileResponse,
+    val selected: Boolean = false,
 )

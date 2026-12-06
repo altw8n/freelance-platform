@@ -40,6 +40,14 @@ class Task(
     var budgetAmount: Int? = null
         protected set
 
+    @field:Column(name = "selected_application_id")
+    var selectedApplicationId: Long? = null
+        protected set
+
+    internal fun selectApplication(applicationId: Long) {
+        selectedApplicationId = applicationId
+    }
+
     internal fun updateBudget(budget: TaskBudget) {
         budgetType = budget.type
         budgetAmount = budget.amount

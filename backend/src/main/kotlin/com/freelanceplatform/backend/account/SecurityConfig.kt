@@ -50,6 +50,7 @@ class SecurityConfig {
                     .requestMatchers(HttpMethod.GET, "/api/tasks/mine").hasRole("CUSTOMER")
                     .requestMatchers(HttpMethod.POST, "/api/tasks/{taskId}/applications").hasRole("FREELANCER")
                     .requestMatchers(HttpMethod.GET, "/api/tasks/{taskId}/applications").hasRole("CUSTOMER")
+                    .requestMatchers(HttpMethod.PUT, "/api/tasks/{taskId}/applications/{applicationId}/selection").hasRole("CUSTOMER")
                     .requestMatchers(HttpMethod.GET, "/api/freelancer-profiles/me").hasRole("FREELANCER")
                     .requestMatchers(HttpMethod.PUT, "/api/freelancer-profiles/me").hasRole("FREELANCER")
                     .anyRequest().authenticated()

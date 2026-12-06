@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.ResponseStatus
@@ -37,6 +38,16 @@ class TaskApplicationController(
         principal: Principal,
     ): List<TaskApplicationResponse> =
         service.listForCustomer(taskId, currentUserId(principal))
+
+    @PutMapping("/{applicationId}/selection")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun select(
+        @PathVariable("taskId") taskId: Long,
+        @PathVariable("applicationId") applicationId: Long,
+        principal: Principal,
+    ) {
+        service.select(taskId, applicationId, currentUserId(principal))
+    }
 
     @ExceptionHandler(ResponseStatusException::class)
     fun handleError(error: ResponseStatusException): ProblemDetail =
