@@ -45,6 +45,7 @@ export type Agreement = {
   dueAt: string | null
   archivedBy: AccountRole | null
   archiveReason: string | null
+  cancellationPending: boolean
 }
 
 const path = (taskId: string) => `/api/tasks/${taskId}/agreements`

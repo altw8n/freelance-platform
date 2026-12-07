@@ -75,10 +75,10 @@ class TaskController(
 
     @GetMapping("/{id}")
     fun getPublishedTask(@PathVariable("id") taskId: Long, principal: Principal): TaskDetailsResponse {
-        val task = taskService.getPublishedTask(taskId)
         val user = userRepository.findByEmail(principal.name)
             ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED)
         val userId = checkNotNull(user.id)
+        val task = taskService.getPublishedTask(taskId, userId)
         return TaskDetailsResponse(
             task = taskService.describeTasks(listOf(task)).single(),
             isOwner = task.customerId == userId,

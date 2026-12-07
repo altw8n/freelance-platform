@@ -3,6 +3,8 @@ package com.freelanceplatform.backend.agreement
 import com.freelanceplatform.backend.account.UserRole
 import com.freelanceplatform.backend.application.ApplicationClosureReason
 import com.freelanceplatform.backend.application.TaskApplicationRepository
+import com.freelanceplatform.backend.order.OrderEventKind
+import com.freelanceplatform.backend.order.OrderRepository
 import com.freelanceplatform.backend.task.PricingType
 import com.freelanceplatform.backend.task.Task
 import com.freelanceplatform.backend.task.TaskRepository
@@ -21,6 +23,7 @@ class AgreementService(
     private val tasks: TaskRepository,
     private val agreements: AgreementRepository,
     private val applications: TaskApplicationRepository,
+    private val orders: OrderRepository,
 ) {
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     fun list(taskId: Long, actorId: Long): AgreementList {
@@ -46,6 +49,7 @@ class AgreementService(
             dueAt = due,
             archivedBy = attempt.archivedBy?.let(attempt::roleOf),
             archiveReason = attempt.archiveReason,
+            cancellationPending = orders.hasPendingCancellation(attemptId),
         )
     }
 
@@ -53,6 +57,7 @@ class AgreementService(
     fun propose(taskId: Long, attemptId: Long, actorId: Long, request: ProposeTermsRequest) {
         val (_, _, current) = active(taskId, attemptId, actorId, request.expectedVersionId)
         agreements.propose(attemptId, current.number + 1, actorId, request.toTerms())
+        orders.record(taskId, attemptId, actorId, OrderEventKind.TERMS_PROPOSED)
     }
 
     @Transactional
@@ -64,11 +69,16 @@ class AgreementService(
         ) {
             conflict("Дополните объём работ, срок и критерии приёмки в новой версии условий.")
         }
-        agreements.accept(versionId, actorId)
+        if (agreements.accept(versionId, actorId)) orders.record(taskId, attemptId, actorId, OrderEventKind.TERMS_CONFIRMED)
         val otherAcceptedAt = if (actorId == attempt.customerId) current.freelancerAcceptedAt else current.customerAcceptedAt
         if (otherAcceptedAt != null) {
             agreements.applyAcceptedVersion(attempt.summary.id, versionId)
-            if (task.status == TaskStatus.AGREEMENT) task.startWork()
+            if (task.status == TaskStatus.AGREEMENT) {
+                task.startWork()
+                orders.record(taskId, attemptId, actorId, OrderEventKind.WORK_STARTED)
+            } else {
+                orders.record(taskId, attemptId, actorId, OrderEventKind.TERMS_APPLIED)
+            }
         }
     }
 
@@ -76,7 +86,7 @@ class AgreementService(
     fun revoke(taskId: Long, attemptId: Long, versionId: Long, actorId: Long) {
         val (task, _, _) = active(taskId, attemptId, actorId, versionId)
         if (task.status != TaskStatus.AGREEMENT) conflict("Подтверждение можно отозвать до начала работы.")
-        agreements.revoke(versionId, actorId)
+        if (agreements.revoke(versionId, actorId)) orders.record(taskId, attemptId, actorId, OrderEventKind.TERMS_REVOKED)
     }
 
     @Transactional
@@ -93,6 +103,7 @@ class AgreementService(
         agreements.archive(attemptId, actorId, reason)
         applications.close(attempt.applicationId, closure)
         task.reopenAfterRefusal()
+        orders.record(taskId, attemptId, actorId, OrderEventKind.AGREEMENT_REFUSED)
     }
 
     private fun active(taskId: Long, attemptId: Long, actorId: Long, expectedVersionId: Long): ActiveAgreement {
@@ -104,6 +115,7 @@ class AgreementService(
         if (task.status != TaskStatus.AGREEMENT && task.status != TaskStatus.IN_PROGRESS) {
             conflict("В текущем статусе изменить условия нельзя.")
         }
+        if (orders.hasPendingCancellation(attemptId)) conflict("Сначала решите вопрос с запросом отмены.")
         val current = agreements.versions(attempt, latestOnly = true).single()
         if (expectedVersionId != current.id) conflict("Появилась новая версия условий. Проверьте её перед действием.")
         return ActiveAgreement(task, attempt, current)

@@ -139,7 +139,8 @@ function AgreementPanel({ taskId, id, onRefresh }: { taskId: string; id: number;
   const latest = agreement.versions[0]
   const accepted = agreement.versions.find((version) => version.id === agreement.acceptedVersionId)
   const archive = agreement.attempt.archivedAt
-  const canEdit = !archive && (agreement.taskStatus === 'AGREEMENT' || agreement.taskStatus === 'IN_PROGRESS')
+  const canEdit = !archive && !agreement.cancellationPending &&
+    (agreement.taskStatus === 'AGREEMENT' || agreement.taskStatus === 'IN_PROGRESS')
   const beforeStart = canEdit && agreement.taskStatus === 'AGREEMENT'
   const ownAcceptance = agreement.myRole === 'CUSTOMER' ? latest.customerAcceptedAt : latest.freelancerAcceptedAt
   const complete = Boolean(latest.terms.scope?.trim() && latest.terms.acceptanceCriteria?.trim() &&
@@ -166,6 +167,9 @@ function AgreementPanel({ taskId, id, onRefresh }: { taskId: string; id: number;
       {error && !(canEdit && editing) && !(beforeStart && refusal) && <p role="alert" className="error-message">{error}</p>}
       {loadError && <p role="alert" className="error-message">{loadError}</p>}
       {notice && <p role="status" className="notice">{notice}</p>}
+      {agreement.cancellationPending && <p className="notice">
+        <Link to={`/tasks/${taskId}/result#cancellation`}>Открыт запрос отмены</Link>. Пока он открыт, условия сохраняются без изменений.
+      </p>}
       {archive && <p className="notice">
         {agreement.archivedBy && roleNames[agreement.archivedBy]} отказался от согласования · {date(archive)}
         <br /><span className="task-description">{agreement.archiveReason}</span>

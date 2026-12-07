@@ -97,6 +97,21 @@ class Task(
         status = TaskStatus.OPEN
     }
 
+    internal fun submitForReview() {
+        check(status == TaskStatus.IN_PROGRESS)
+        status = TaskStatus.REVIEW
+    }
+
+    internal fun resolveReview(accepted: Boolean) {
+        check(status == TaskStatus.REVIEW)
+        status = if (accepted) TaskStatus.COMPLETED else TaskStatus.IN_PROGRESS
+    }
+
+    internal fun cancel() {
+        check(status in setOf(TaskStatus.DRAFT, TaskStatus.OPEN, TaskStatus.IN_PROGRESS, TaskStatus.REVIEW))
+        status = TaskStatus.CANCELLED
+    }
+
     internal fun updateBudget(budget: TaskBudget) {
         budgetType = budget.type
         budgetAmount = budget.amount

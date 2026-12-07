@@ -86,6 +86,7 @@ export function MyApplicationsPage({ orders }: { orders: boolean }) {
               )}
               {item.conversationId !== null && <Link to={`/messages/${item.conversationId}`}>Открыть диалог</Link>}
               {item.state === 'SELECTED' && <Link to={`/tasks/${item.taskId}/terms`}>Условия заказа</Link>}
+              {orders && <Link to={`/tasks/${item.taskId}/result`}>Результат и история</Link>}
               {!orders && (
                 <details className="application-text">
                   <summary>Текст отклика</summary>

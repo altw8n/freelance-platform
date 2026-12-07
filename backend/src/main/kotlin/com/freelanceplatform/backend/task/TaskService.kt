@@ -3,6 +3,8 @@ package com.freelanceplatform.backend.task
 import com.freelanceplatform.backend.account.UserRepository
 import com.freelanceplatform.backend.account.UserRole
 import com.freelanceplatform.backend.application.TaskApplicationRepository
+import com.freelanceplatform.backend.order.OrderEventKind
+import com.freelanceplatform.backend.order.OrderRepository
 import java.time.Instant
 import org.springframework.data.repository.findByIdOrNull
 import org.springframework.stereotype.Service
@@ -13,6 +15,7 @@ class TaskService(
     private val userRepository: UserRepository,
     private val taskRepository: TaskRepository,
     private val applications: TaskApplicationRepository,
+    private val orders: OrderRepository,
 ) {
     @Transactional
     fun createDraft(
@@ -44,6 +47,7 @@ class TaskService(
         val task = taskRepository.findByIdAndCustomerId(taskId, customerId)
             ?: throw TaskNotFoundException()
         task.publish()
+        orders.record(taskId, null, customerId, OrderEventKind.PUBLISHED)
         return task
     }
     @Transactional(readOnly = true)
@@ -67,8 +71,10 @@ class TaskService(
         taskRepository.findAllByCustomerIdOrderByIdDesc(customerId)
 
     @Transactional(readOnly = true)
-    fun getPublishedTask(taskId: Long): Task =
-        taskRepository.findByIdOrNull(taskId)?.takeUnless { it.status == TaskStatus.DRAFT }
+    fun getPublishedTask(taskId: Long, viewerId: Long? = null): Task =
+        taskRepository.findByIdOrNull(taskId)?.takeIf {
+            it.status != TaskStatus.DRAFT && (it.publicationVersion > 0 || it.customerId == viewerId)
+        }
             ?: throw TaskNotFoundException()
 
     fun canEdit(task: Task): Boolean =

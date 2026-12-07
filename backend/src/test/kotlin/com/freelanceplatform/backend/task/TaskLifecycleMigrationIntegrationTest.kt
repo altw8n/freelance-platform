@@ -118,6 +118,13 @@ class TaskLifecycleMigrationIntegrationTest @Autowired constructor(
             assertEquals(null, agreement["started_at"])
             assertEquals(null, agreement["accepted_version_id"])
             assertEquals(0L, database.queryForObject("SELECT count(*) FROM $schema.terms_acceptances", Long::class.javaObjectType))
+            Flyway.configure().dataSource(dataSource).schemas(schema).target("15").load().migrate()
+            val event = database.queryForMap("SELECT task_id, actor_id, kind FROM $schema.order_events")
+            assertEquals(13L, event["task_id"])
+            assertEquals(1L, event["actor_id"])
+            assertEquals("AGREEMENT_OPENED", event["kind"])
+            assertEquals(0L, database.queryForObject("SELECT count(*) FROM $schema.order_submissions", Long::class.javaObjectType))
+            assertEquals("AGREEMENT", database.queryForObject("SELECT status FROM $schema.tasks WHERE id = 13", String::class.java))
         } finally {
             database.execute("DROP SCHEMA IF EXISTS $schema CASCADE")
         }

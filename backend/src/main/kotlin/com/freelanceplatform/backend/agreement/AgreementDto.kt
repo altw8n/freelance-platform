@@ -66,6 +66,7 @@ data class AgreementDetails(
     val dueAt: Instant?,
     val archivedBy: UserRole?,
     val archiveReason: String?,
+    val cancellationPending: Boolean,
 )
 
 internal data class AgreementAttempt(

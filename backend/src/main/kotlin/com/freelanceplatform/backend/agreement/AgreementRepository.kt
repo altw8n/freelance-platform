@@ -12,7 +12,7 @@ import org.springframework.stereotype.Repository
 
 @Repository
 class AgreementRepository(private val jdbc: JdbcClient) {
-    fun open(taskId: Long, applicationId: Long) {
+    fun open(taskId: Long, applicationId: Long): Long =
         jdbc.sql(
             """
             WITH attempt AS (
@@ -24,9 +24,9 @@ class AgreementRepository(private val jdbc: JdbcClient) {
             FROM attempt ag
             JOIN tasks t ON t.id = ag.task_id
             JOIN task_applications a ON a.id = ag.application_id
+            RETURNING attempt_id
             """.trimIndent(),
-        ).param("taskId", taskId).param("applicationId", applicationId).update()
-    }
+        ).param("taskId", taskId).param("applicationId", applicationId).query(Long::class.javaObjectType).single()
 
     private val participantQuery = """
         SELECT ag.*, t.customer_id, a.freelancer_id, concat_ws(' ', p.first_name, p.last_name) AS freelancer_name
@@ -45,18 +45,16 @@ class AgreementRepository(private val jdbc: JdbcClient) {
     internal fun find(taskId: Long, attemptId: Long, actorId: Long): AgreementAttempt? =
         jdbc.sql("$participantQuery AND ag.id = :attemptId")
             .param("taskId", taskId).param("attemptId", attemptId).param("actorId", actorId)
-            .query { row, _ ->
-                AgreementAttempt(
-                    summary = row.summary(),
-                    applicationId = row.getLong("application_id"),
-                    customerId = row.getLong("customer_id"),
-                    freelancerId = row.getLong("freelancer_id"),
-                    acceptedVersionId = row.getObject("accepted_version_id", Long::class.javaObjectType),
-                    startedAt = row.instant("started_at"),
-                    archivedBy = row.getObject("archived_by", Long::class.javaObjectType),
-                    archiveReason = row.getString("archive_reason"),
-                )
-            }.optional().getOrNull()
+            .query { row, _ -> row.attempt() }.optional().getOrNull()
+
+    internal fun findCurrent(taskId: Long, actorId: Long): AgreementAttempt? =
+        jdbc.sql("$participantQuery AND ag.archived_at IS NULL AND ag.application_id = t.selected_application_id")
+            .param("taskId", taskId).param("actorId", actorId)
+            .query { row, _ -> row.attempt() }.optional().getOrNull()
+
+    fun versionNumber(id: Long): Int =
+        jdbc.sql("SELECT version_number FROM terms_versions WHERE id = :id")
+            .param("id", id).query(Int::class.javaObjectType).single()
 
     fun isParticipant(taskId: Long, actorId: Long): Boolean =
         jdbc.sql(
@@ -104,19 +102,17 @@ class AgreementRepository(private val jdbc: JdbcClient) {
             .param("revisions", terms.revisionPolicy, Types.VARCHAR).update()
     }
 
-    internal fun accept(versionId: Long, actorId: Long) {
+    internal fun accept(versionId: Long, actorId: Long): Boolean =
         jdbc.sql(
             """
             INSERT INTO terms_acceptances (version_id, participant_id) VALUES (:versionId, :actorId)
             ON CONFLICT (version_id, participant_id) DO NOTHING
             """.trimIndent(),
-        ).param("versionId", versionId).param("actorId", actorId).update()
-    }
+        ).param("versionId", versionId).param("actorId", actorId).update() == 1
 
-    internal fun revoke(versionId: Long, actorId: Long) {
+    internal fun revoke(versionId: Long, actorId: Long): Boolean =
         jdbc.sql("DELETE FROM terms_acceptances WHERE version_id = :versionId AND participant_id = :actorId")
-            .param("versionId", versionId).param("actorId", actorId).update()
-    }
+            .param("versionId", versionId).param("actorId", actorId).update() == 1
 
     internal fun applyAcceptedVersion(attemptId: Long, versionId: Long) {
         jdbc.sql(
@@ -138,6 +134,17 @@ class AgreementRepository(private val jdbc: JdbcClient) {
 
     private fun ResultSet.summary() = AgreementSummary(
         getLong("id"), getString("freelancer_name"), checkNotNull(instant("created_at")), instant("archived_at"),
+    )
+
+    private fun ResultSet.attempt() = AgreementAttempt(
+        summary = summary(),
+        applicationId = getLong("application_id"),
+        customerId = getLong("customer_id"),
+        freelancerId = getLong("freelancer_id"),
+        acceptedVersionId = getObject("accepted_version_id", Long::class.javaObjectType),
+        startedAt = instant("started_at"),
+        archivedBy = getObject("archived_by", Long::class.javaObjectType),
+        archiveReason = getString("archive_reason"),
     )
 
     private fun ResultSet.version(attempt: AgreementAttempt) = TermsVersion(

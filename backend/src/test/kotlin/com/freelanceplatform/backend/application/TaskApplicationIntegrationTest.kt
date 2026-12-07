@@ -5,6 +5,13 @@ import com.freelanceplatform.backend.account.UserRepository
 import com.freelanceplatform.backend.account.UserRole
 import com.freelanceplatform.backend.agreement.AgreementService
 import com.freelanceplatform.backend.agreement.ProposeTermsRequest
+import com.freelanceplatform.backend.order.CancellationAction
+import com.freelanceplatform.backend.order.OrderEventKind
+import com.freelanceplatform.backend.order.OrderService
+import com.freelanceplatform.backend.order.RequestCancellation
+import com.freelanceplatform.backend.order.ReviewDecision
+import com.freelanceplatform.backend.order.ReviewResultRequest
+import com.freelanceplatform.backend.order.SubmitResultRequest
 import com.freelanceplatform.backend.task.PricingType
 import com.freelanceplatform.backend.task.TaskBudget
 import com.freelanceplatform.backend.task.TaskBudgetType
@@ -31,6 +38,7 @@ class TaskApplicationIntegrationTest @Autowired constructor(
     private val tasks: TaskService,
     private val applications: TaskApplicationService,
     private val agreements: AgreementService,
+    private val orders: OrderService,
     private val database: JdbcTemplate,
     private val entityManager: EntityManager,
 ) {
@@ -134,6 +142,55 @@ class TaskApplicationIntegrationTest @Autowired constructor(
         assertEquals(started.startedAt, changed.startedAt)
         assertEquals(started.dueAt?.plusSeconds(5 * 86_400), changed.dueAt)
         assertEquals(amendment.id, changed.acceptedVersionId)
+    }
+
+    @Test
+    fun `pending cancellation blocks review and rejecting it allows an idempotent acceptance`() {
+        val owner = user(UserRole.CUSTOMER)
+        val freelancer = freelancer()
+        val taskId = checkNotNull(tasks.createDraft(
+            owner, "Бот для бронирования", "Нужен бот для бронирования, который покажет клиенту доступные даты.",
+            TaskBudget(TaskBudgetType.OPEN_TO_OFFERS),
+        ).id)
+        tasks.publishTask(taskId, owner)
+        applications.create(taskId, freelancer, CreateTaskApplicationRequest(
+            price = 1200.toBigDecimal(),
+            terms = "Реализую сценарий записи, форму и проверку ограничений с тестами.",
+            pricingType = PricingType.FIXED,
+        ))
+        applications.select(taskId, applications.listMine(freelancer, selectedOnly = false).single().id, owner)
+        val attempt = agreements.list(taskId, owner).attempts.single().id
+        val initial = agreements.detail(taskId, attempt, owner).versions.first().id
+        agreements.propose(taskId, attempt, owner, ProposeTermsRequest(
+            expectedVersionId = initial,
+            scope = "Бот сохраняет заявки и отправляет подтверждение.",
+            pricingType = PricingType.FIXED,
+            price = 1200.toBigDecimal(),
+            durationDays = 7.toBigDecimal(),
+            acceptanceCriteria = "После выбора слота клиент получает сообщение с датой.",
+        ))
+        val accepted = agreements.detail(taskId, attempt, owner).versions.first().id
+        agreements.accept(taskId, attempt, accepted, owner)
+        agreements.accept(taskId, attempt, accepted, freelancer)
+        val payload = SubmitResultRequest(UUID.randomUUID(), accepted, "Бот готов. В описании приложена инструкция.")
+        val result = orders.submit(taskId, freelancer, payload)
+        assertEquals(result, orders.submit(taskId, freelancer, payload))
+
+        val cancel = orders.requestCancellation(taskId, owner, RequestCancellation(
+            UUID.randomUUID(), TaskStatus.REVIEW, accepted, result.id, "Нужно обсудить отмену.",
+        ))
+        val decision = ReviewResultRequest(ReviewDecision.ACCEPTED)
+        assertEquals(HttpStatus.CONFLICT, assertFailsWith<ResponseStatusException> {
+            orders.review(taskId, result.id, owner, decision)
+        }.statusCode)
+        assertEquals(TaskStatus.REVIEW, orders.workflow(taskId, freelancer).taskStatus)
+        orders.decideCancellation(taskId, cancel.id, freelancer, CancellationAction.REJECT)
+        orders.review(taskId, result.id, owner, decision)
+        orders.review(taskId, result.id, owner, decision)
+        val workflow = orders.workflow(taskId, freelancer)
+        assertEquals(TaskStatus.COMPLETED, workflow.taskStatus)
+        assertEquals(accepted, workflow.submissions.single().termsVersionId)
+        assertEquals(1, workflow.history.count { it.kind == OrderEventKind.RESULT_ACCEPTED })
     }
 
     private fun user(role: UserRole): Long =

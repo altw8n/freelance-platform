@@ -70,6 +70,7 @@ function TaskDetailsContent({ id, freelancerId }: { id: string; freelancerId?: n
       {task.description && <p className="task-description">{task.description}</p>}
       {details.conversationId !== null && <p><Link to={`/messages/${details.conversationId}`}>Открыть диалог</Link></p>}
       {details.hasAgreement && <p><Link to={`/tasks/${id}/terms`}>Условия заказа</Link></p>}
+      {(isOwner || details.hasAgreement) && <p><Link to={`/tasks/${id}/result`}>Результат и история</Link></p>}
       {statusMessage && <p className="notice" role="status">{statusMessage}</p>}
       {applicationState === 'SELECTED' && <p><Link to="/orders/mine">Мои заказы</Link></p>}
       {applicationState === 'SENT' && <p><Link to="/applications/mine">Мои отклики</Link></p>}

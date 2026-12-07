@@ -2,6 +2,8 @@ package com.freelanceplatform.backend.application
 
 import com.freelanceplatform.backend.agreement.AgreementRepository
 import com.freelanceplatform.backend.message.ConversationRepository
+import com.freelanceplatform.backend.order.OrderEventKind
+import com.freelanceplatform.backend.order.OrderRepository
 import com.freelanceplatform.backend.profile.FreelancerProfileRepository
 import com.freelanceplatform.backend.task.Task
 import com.freelanceplatform.backend.task.TaskRepository
@@ -19,6 +21,7 @@ class TaskApplicationService(
     private val applications: TaskApplicationRepository,
     private val conversations: ConversationRepository,
     private val agreements: AgreementRepository,
+    private val orders: OrderRepository,
 ) {
     @Transactional(readOnly = true)
     fun stateForFreelancer(task: Task, freelancerId: Long): TaskApplicationState {
@@ -41,7 +44,7 @@ class TaskApplicationService(
         if (terms.codePointCount(0, terms.length) !in 40..10_000) {
             throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Предложение должно содержать от 40 до 10 000 символов.")
         }
-        val task = tasks.findLockedById(taskId)?.takeUnless { it.status == TaskStatus.DRAFT }
+        val task = tasks.findLockedById(taskId)?.takeIf { it.publicationVersion > 0 }
             ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "Задача недоступна")
         if (task.selectedApplicationId != null) {
             throw ResponseStatusException(HttpStatus.CONFLICT, "Заказчик уже выбрал исполнителя")
@@ -118,6 +121,7 @@ class TaskApplicationService(
         }
         task.selectApplication(applicationId)
         conversations.open(applicationId)
-        agreements.open(taskId, applicationId)
+        val attemptId = agreements.open(taskId, applicationId)
+        orders.record(taskId, attemptId, customerId, OrderEventKind.AGREEMENT_OPENED)
     }
 }
