@@ -18,10 +18,7 @@ class RegistrationService(
     fun registration(email: String, password: String, userRole: UserRole) : RegistratedUser {
         val regEmail = email.trim()
         require(regEmail.isNotBlank() && regEmail.length <= 255) {"Email is required and must be at most 255 characters"}
-        require(password.isNotBlank()) {"Password is require"}
-        require(password.encodeToByteArray().size <= 72) {
-            "Password must be at most 72 bytes"
-        }
+        validateAccountPassword(password)
         if (userRepository.existsByEmail(regEmail)) {throw EmailAlreadyRegisteredException() }
         val passwordHash = checkNotNull(passwordEncoder.encode(password)) {"Password encoder returned no hash"}
         val user = userRepository.save(
@@ -37,4 +34,9 @@ class RegistrationService(
             role = user.role
         )
     }
+}
+
+internal fun validateAccountPassword(password: String) {
+    require(password.isNotBlank()) { "Password is required" }
+    require(password.encodeToByteArray().size <= 72) { "Password must be at most 72 bytes" }
 }

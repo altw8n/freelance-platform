@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Link, Navigate, NavLink, Route, Routes, useNavigate } from 'react-router'
+import { Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router'
+import { AccountEmailConfirmPage, AccountEmailRequestPage } from './features/account/AccountEmailPage'
 import { AccountForm } from './features/account/AccountForm'
 import { getCurrentAccount, roleNames, signOut, type Account } from './features/account/accountApi'
 import { ProfilePage } from './features/profile/ProfilePage'
@@ -10,6 +11,7 @@ import './App.css'
 
 export default function App() {
   const navigate = useNavigate()
+  const { pathname } = useLocation()
   const [account, setAccount] = useState<Account | null | undefined>(undefined)
   const [loadError, setLoadError] = useState(false)
   const [attempt, setAttempt] = useState(0)
@@ -39,6 +41,11 @@ export default function App() {
       setSigningOut(false)
     }
   }
+
+  if (pathname === '/check-email') return <AccountEmailRequestPage key={pathname} purpose="verification" />
+  if (pathname === '/verify-email') return <AccountEmailConfirmPage key={pathname} purpose="verification" />
+  if (pathname === '/forgot-password') return <AccountEmailRequestPage key={pathname} purpose="password-reset" />
+  if (pathname === '/reset-password') return <AccountEmailConfirmPage key={pathname} purpose="password-reset" />
 
   if (loadError) {
     return (

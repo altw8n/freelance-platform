@@ -46,7 +46,7 @@ export function AccountForm({ mode, onSignIn }: Props) {
           return
         }
         await register(email.trim(), password, role)
-        navigate('/login', { replace: true, state: { registeredEmail: email.trim() } })
+        navigate('/check-email', { replace: true, state: { registeredEmail: email.trim(), afterRegistration: true } })
       } else {
         const account = await signIn(email.trim(), password)
         onSignIn(account)
@@ -65,9 +65,6 @@ export function AccountForm({ mode, onSignIn }: Props) {
       <p className="wordmark">Платформа цифровых задач</p>
       <section className="account-panel">
         <h1>{isRegistration ? 'Создать аккаунт' : 'Вход в аккаунт'}</h1>
-        {registeredEmail && !isRegistration && !errorMessage && (
-          <p className="notice" role="status">Аккаунт создан. Войдите с вашим паролем.</p>
-        )}
         <form className="field-layout" onSubmit={handleSubmit} aria-busy={pending}>
           {isRegistration && (
             <fieldset className="role-fieldset" aria-describedby="role-hint">
@@ -111,6 +108,12 @@ export function AccountForm({ mode, onSignIn }: Props) {
             {pending ? (isRegistration ? 'Создаём аккаунт…' : 'Входим…') : (isRegistration ? 'Зарегистрироваться' : 'Войти')}
           </button>
         </form>
+        {!isRegistration && (
+          <div className="account-switch account-help">
+            <Link to="/forgot-password" state={{ registeredEmail: email }}>Забыли пароль?</Link>
+            <Link to="/check-email" state={{ registeredEmail: email }}>Подтвердить почту</Link>
+          </div>
+        )}
         <p className="account-switch">
           {isRegistration ? 'Уже есть аккаунт? ' : 'Впервые на платформе? '}
           <Link to={isRegistration ? '/login' : '/register'}>{isRegistration ? 'Войти' : 'Зарегистрироваться'}</Link>

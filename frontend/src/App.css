@@ -102,6 +102,12 @@
   color: var(--secondary-text);
 }
 
+.account-help {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+}
+
 .error-message, .notice {
   padding: 0.65rem 0.8rem;
   border: 1px solid var(--line);

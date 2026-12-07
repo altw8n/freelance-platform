@@ -8,13 +8,13 @@ import org.springframework.http.HttpStatus
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider
 import org.springframework.security.config.annotation.web.builders.HttpSecurity
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity
-import org.springframework.security.core.userdetails.User as SecurityUser
 import org.springframework.security.core.userdetails.UserDetailsService
 import org.springframework.security.core.userdetails.UsernameNotFoundException
 import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.security.web.SecurityFilterChain
 import org.springframework.security.web.authentication.HttpStatusEntryPoint
 import org.springframework.security.web.authentication.logout.HttpStatusReturningLogoutSuccessHandler
+import org.springframework.security.web.csrf.CsrfFilter
 
 @Configuration
 @EnableWebSecurity
@@ -29,10 +29,7 @@ class SecurityConfig {
             val user = userRepository.findByEmail(email)
                 ?: throw UsernameNotFoundException("Invalid credentials")
 
-            SecurityUser.withUsername(user.email)
-                .password(user.passwordHash)
-                .roles(user.role.name)
-                .build()
+            AccountPrincipal(user)
         }
 
         val provider = DaoAuthenticationProvider(users)
@@ -40,11 +37,19 @@ class SecurityConfig {
 
         http
             .authenticationProvider(provider)
+            .addFilterBefore(AccountSessionFilter(userRepository), CsrfFilter::class.java)
             .authorizeHttpRequests { requests ->
                 requests
                     .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                     .requestMatchers(HttpMethod.GET, "/api/accounts/csrf").permitAll()
                     .requestMatchers(HttpMethod.POST, "/api/accounts/register", "/api/accounts/login").permitAll()
+                    .requestMatchers(
+                        HttpMethod.POST,
+                        "/api/accounts/verification/request",
+                        "/api/accounts/verification/confirm",
+                        "/api/accounts/password-reset/request",
+                        "/api/accounts/password-reset/confirm",
+                    ).permitAll()
                     .requestMatchers(HttpMethod.POST, "/api/tasks", "/api/tasks/{id}/publish").hasRole("CUSTOMER")
                     .requestMatchers(HttpMethod.PATCH, "/api/tasks/{id}").hasRole("CUSTOMER")
                     .requestMatchers(HttpMethod.GET, "/api/tasks/mine").hasRole("CUSTOMER")

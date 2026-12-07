@@ -43,3 +43,19 @@ export async function register(email: string, password: string, role: AccountRol
 export async function signOut(): Promise<void> {
   await writeRequest('/api/accounts/logout', { method: 'POST' })
 }
+
+export type AccountLinkPurpose = 'verification' | 'password-reset'
+
+export async function requestAccountLink(purpose: AccountLinkPurpose, email: string): Promise<void> {
+  await writeRequest(`/api/accounts/${purpose}/request`, {
+    method: 'POST',
+    ...jsonBody({ email }),
+  })
+}
+
+export async function confirmAccountLink(purpose: AccountLinkPurpose, token: string, password: string): Promise<void> {
+  await writeRequest(`/api/accounts/${purpose}/confirm`, {
+    method: 'POST',
+    ...jsonBody({ token, password }),
+  })
+}
