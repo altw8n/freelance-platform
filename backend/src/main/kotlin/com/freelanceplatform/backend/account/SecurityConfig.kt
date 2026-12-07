@@ -54,6 +54,7 @@ class SecurityConfig(
                         "/api/accounts/password-reset/confirm",
                     ).permitAll()
                     .requestMatchers(HttpMethod.POST, "/api/tasks", "/api/tasks/{id}/publish").hasRole("CUSTOMER")
+                    .requestMatchers(HttpMethod.POST, "/api/tasks/{id}/review").hasRole("CUSTOMER")
                     .requestMatchers(HttpMethod.PATCH, "/api/tasks/{id}").hasRole("CUSTOMER")
                     .requestMatchers(HttpMethod.GET, "/api/tasks/mine").hasRole("CUSTOMER")
                     .requestMatchers(HttpMethod.GET, "/api/tasks/{id}/edit").hasRole("CUSTOMER")

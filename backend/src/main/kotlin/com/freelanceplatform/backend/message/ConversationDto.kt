@@ -8,6 +8,7 @@ data class ConversationResponse(
     val taskId: Long,
     val taskTitle: String?,
     val otherName: String,
+    val otherUserId: Long,
     val lastActivityAt: Instant,
     val lastMessage: String?,
 )

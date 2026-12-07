@@ -5,6 +5,7 @@ import com.freelanceplatform.backend.agreement.AgreementAttempt
 import com.freelanceplatform.backend.agreement.AgreementRepository
 import com.freelanceplatform.backend.common.publicHttpsLink
 import com.freelanceplatform.backend.message.ConversationRepository
+import com.freelanceplatform.backend.review.ReviewRepository
 import com.freelanceplatform.backend.task.Task
 import com.freelanceplatform.backend.task.TaskRepository
 import com.freelanceplatform.backend.task.TaskStatus
@@ -21,6 +22,7 @@ class OrderService(
     private val agreements: AgreementRepository,
     private val orders: OrderRepository,
     private val conversations: ConversationRepository,
+    private val reviews: ReviewRepository,
 ) {
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     fun workflow(taskId: Long, actorId: Long): OrderWorkflow {
@@ -39,6 +41,7 @@ class OrderService(
             attempt?.let { orders.submissions(it.summary.id) }.orEmpty(),
             attempt?.let { orders.cancellations(it.summary.id, task.customerId) }.orEmpty(),
             orders.history(taskId, task.customerId, actorId),
+            attempt?.let { reviews.findForTask(taskId) },
         )
     }
 

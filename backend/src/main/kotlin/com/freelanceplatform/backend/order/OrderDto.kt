@@ -1,6 +1,7 @@
 package com.freelanceplatform.backend.order
 
 import com.freelanceplatform.backend.account.UserRole
+import com.freelanceplatform.backend.review.OrderReview
 import com.freelanceplatform.backend.task.TaskStatus
 import java.time.Instant
 import java.util.UUID
@@ -13,6 +14,7 @@ enum class OrderEventKind {
     PUBLISHED, AGREEMENT_OPENED, TERMS_PROPOSED, TERMS_CONFIRMED, TERMS_REVOKED, WORK_STARTED, TERMS_APPLIED,
     AGREEMENT_REFUSED, RESULT_SUBMITTED, CHANGES_REQUESTED, RESULT_ACCEPTED,
     TASK_CANCELLED, CANCELLATION_REQUESTED, CANCELLATION_ACCEPTED, CANCELLATION_REJECTED, CANCELLATION_WITHDRAWN,
+    REVIEW_PUBLISHED,
 }
 
 data class SubmitResultRequest(
@@ -71,6 +73,7 @@ data class OrderWorkflow(
     val submissions: List<OrderSubmission>,
     val cancellations: List<CancellationRequest>,
     val history: List<OrderEvent>,
+    val review: OrderReview?,
 )
 
 data class OrderActionId(val id: Long)

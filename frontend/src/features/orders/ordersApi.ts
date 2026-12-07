@@ -1,6 +1,7 @@
 import { ApiError, jsonBody, request, writeRequest } from '../../api'
 import type { AccountRole } from '../account/accountApi'
 import type { TaskStatus } from '../tasks/tasksApi'
+import type { OrderReview } from '../reviews/reviewsApi'
 
 export type ReviewDecision = 'ACCEPTED' | 'CHANGES_REQUESTED'
 export type CancellationAction = 'ACCEPT' | 'REJECT' | 'WITHDRAW'
@@ -42,6 +43,7 @@ export const orderEventLabels = {
   CANCELLATION_ACCEPTED: 'Стороны согласились отменить заказ',
   CANCELLATION_REJECTED: 'Запрос отмены отклонён',
   CANCELLATION_WITHDRAWN: 'Запрос отмены отозван',
+  REVIEW_PUBLISHED: 'Оставлен отзыв о работе',
 }
 
 export type OrderWorkflow = {
@@ -56,6 +58,7 @@ export type OrderWorkflow = {
   submissions: Submission[]
   cancellations: Cancellation[]
   history: { id: number; kind: keyof typeof orderEventLabels; actor: AccountRole; createdAt: string }[]
+  review: OrderReview | null
 }
 
 const path = (taskId: string) => `/api/tasks/${taskId}`

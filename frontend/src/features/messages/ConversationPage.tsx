@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router'
+import { reportLink } from '../reports/reportsApi'
 import {
   formatMessageDate, getConversation, loadMessages, messageError, sendMessage,
   type Conversation, type Message,
@@ -197,6 +198,10 @@ function ConversationContent({ id }: { id: string }) {
           <header className="conversation-heading">
             <h1>{conversation.otherName}</h1>
             <Link to={`/tasks/${conversation.taskId}`}>{conversation.taskTitle ?? 'К задаче'}</Link>
+            <div className="form-actions report-links">
+              <Link to={reportLink('CONVERSATION', id)}>Пожаловаться на диалог</Link>
+              <Link to={reportLink('USER', conversation.otherUserId)}>Пожаловаться на собеседника</Link>
+            </div>
           </header>
           {historyError && <p className="error-message" role="alert">{historyError}</p>}
           <div className="conversation-transcript" ref={transcript} role="region" aria-label="История сообщений" tabIndex={0}>
@@ -213,6 +218,8 @@ function ConversationContent({ id }: { id: string }) {
                     <time dateTime={message.createdAt}>{formatMessageDate(message.createdAt)}</time>
                   </div>
                   <p>{message.body}</p>
+                  {!message.own && <Link className="message-report" aria-label="Пожаловаться на сообщение"
+                    to={reportLink('MESSAGE', message.id)}>Пожаловаться</Link>}
                 </li>
               ))}
             </ol>

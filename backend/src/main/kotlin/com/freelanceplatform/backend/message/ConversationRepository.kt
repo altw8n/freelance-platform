@@ -23,7 +23,8 @@ class ConversationRepository(private val jdbc: JdbcClient) {
     private val summaryQuery = """
         SELECT c.id, t.id AS task_id, t.title, c.last_activity_at, last_message.preview,
             CASE WHEN t.customer_id = :userId THEN concat_ws(' ', p.first_name, p.last_name)
-                 ELSE 'Заказчик' END AS other_name
+                 ELSE 'Заказчик' END AS other_name,
+            CASE WHEN t.customer_id = :userId THEN a.freelancer_id ELSE t.customer_id END AS other_user_id
         FROM conversations c
         JOIN task_applications a ON a.id = c.application_id
         JOIN tasks t ON t.id = a.task_id
@@ -144,7 +145,7 @@ class ConversationRepository(private val jdbc: JdbcClient) {
             .query { row, _ -> row.message(userId) }.single()
 
     private fun ResultSet.summary() = ConversationResponse(
-        getLong("id"), getLong("task_id"), getString("title"), getString("other_name"),
+        getLong("id"), getLong("task_id"), getString("title"), getString("other_name"), getLong("other_user_id"),
         getObject("last_activity_at", OffsetDateTime::class.java).toInstant(), getString("preview"),
     )
 

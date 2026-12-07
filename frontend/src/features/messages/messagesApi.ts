@@ -5,6 +5,7 @@ export type Conversation = {
   taskId: number
   taskTitle: string | null
   otherName: string
+  otherUserId: number
   lastActivityAt: string
   lastMessage: string | null
 }

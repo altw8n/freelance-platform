@@ -125,6 +125,10 @@ class TaskLifecycleMigrationIntegrationTest @Autowired constructor(
             assertEquals("AGREEMENT_OPENED", event["kind"])
             assertEquals(0L, database.queryForObject("SELECT count(*) FROM $schema.order_submissions", Long::class.javaObjectType))
             assertEquals("AGREEMENT", database.queryForObject("SELECT status FROM $schema.tasks WHERE id = 13", String::class.java))
+            Flyway.configure().dataSource(dataSource).schemas(schema).target("16").load().migrate()
+            assertEquals(0L, database.queryForObject("SELECT count(*) FROM $schema.order_reviews", Long::class.javaObjectType))
+            assertEquals(0L, database.queryForObject("SELECT count(*) FROM $schema.report_operators", Long::class.javaObjectType))
+            assertEquals(3L, database.queryForObject("SELECT count(*) FROM $schema.task_applications", Long::class.javaObjectType))
         } finally {
             database.execute("DROP SCHEMA IF EXISTS $schema CASCADE")
         }

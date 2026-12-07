@@ -130,7 +130,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 0.15rem 2rem;
-  width: min(100% - 2rem, 64rem);
+  width: min(100% - 2rem, 76rem);
   margin-inline: auto;
   padding-top: 0.25rem;
 }
@@ -586,4 +586,31 @@
 .order-history li {
   padding-block: 0.65rem;
   border-block-end: 1px solid var(--line);
+}
+
+.report-filters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+  gap: 0.75rem;
+  margin-block: 1.25rem;
+}
+
+.report-filters button {
+  justify-self: start;
+}
+
+.report-links, .message-report {
+  font-size: 0.875rem;
+}
+
+.message-report {
+  display: inline-block;
+  margin-top: 0.35rem;
+}
+
+@media (max-width: 500px) {
+  .report-filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

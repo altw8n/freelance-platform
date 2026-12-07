@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { ApiError } from '../../api'
 import { messageError, openConversation } from '../messages/messagesApi'
+import { reportLink } from '../reports/reportsApi'
 import {
   applicationErrorMessage, applicationStateLabel, getTaskDetails, listApplications,
   proposalDate, proposalDuration, proposalPrice, selectApplication, sendApplication,
@@ -88,6 +89,7 @@ function TaskDetailsContent({ id, freelancerId }: { id: string; freelancerId?: n
           freelancerId={freelancerId} onConflict={refresh} />
       )}
       {isOwner && <ApplicationsList id={id} open={task.status === 'OPEN'} onSelection={refresh} />}
+      <p><Link to={reportLink('TASK', task.id)}>Подать обращение по задаче</Link></p>
     </main>
   )
 }
