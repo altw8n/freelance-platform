@@ -1,6 +1,7 @@
 package com.freelanceplatform.backend.account
 
 import jakarta.servlet.DispatcherType
+import org.springframework.beans.factory.annotation.Value
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.http.HttpMethod
@@ -18,7 +19,9 @@ import org.springframework.security.web.csrf.CsrfFilter
 
 @Configuration
 @EnableWebSecurity
-class SecurityConfig {
+class SecurityConfig(
+    @param:Value("\${app.accounts.email-verification-required}") private val verificationRequired: Boolean,
+) {
     @Bean
     fun securityFilterChain(
         http: HttpSecurity,
@@ -29,7 +32,7 @@ class SecurityConfig {
             val user = userRepository.findByEmail(email)
                 ?: throw UsernameNotFoundException("Invalid credentials")
 
-            AccountPrincipal(user)
+            AccountPrincipal(user, verificationRequired)
         }
 
         val provider = DaoAuthenticationProvider(users)
@@ -53,11 +56,13 @@ class SecurityConfig {
                     .requestMatchers(HttpMethod.POST, "/api/tasks", "/api/tasks/{id}/publish").hasRole("CUSTOMER")
                     .requestMatchers(HttpMethod.PATCH, "/api/tasks/{id}").hasRole("CUSTOMER")
                     .requestMatchers(HttpMethod.GET, "/api/tasks/mine").hasRole("CUSTOMER")
+                    .requestMatchers(HttpMethod.GET, "/api/tasks/{id}/edit").hasRole("CUSTOMER")
                     .requestMatchers(HttpMethod.POST, "/api/tasks/{taskId}/applications").hasRole("FREELANCER")
                     .requestMatchers(HttpMethod.GET, "/api/tasks/{taskId}/applications").hasRole("CUSTOMER")
                     .requestMatchers(HttpMethod.PUT, "/api/tasks/{taskId}/applications/{applicationId}/selection").hasRole("CUSTOMER")
                     .requestMatchers(HttpMethod.GET, "/api/freelancer-profiles/me").hasRole("FREELANCER")
                     .requestMatchers(HttpMethod.PUT, "/api/freelancer-profiles/me").hasRole("FREELANCER")
+                    .requestMatchers("/api/freelancer-profiles/me/projects", "/api/freelancer-profiles/me/projects/{id}").hasRole("FREELANCER")
                     .anyRequest().authenticated()
             }
             .exceptionHandling { errors ->

@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.server.ResponseStatusException
@@ -35,9 +36,10 @@ class TaskController(
             title = request.title,
             description = request.description,
             budget = request.budget?.toBudget(),
+            options = request.options,
         )
 
-        return toResponse(task)
+        return task.toResponse()
     }
 
     @PostMapping("/{id}/publish")
@@ -50,12 +52,22 @@ class TaskController(
             customerId = currentUserId(principal),
         )
 
-        return toResponse(task)
+        return task.toResponse()
     }
 
     @GetMapping
-    fun listPublishedTasks(): List<TaskResponse> =
-        taskService.listPublishedTasks().map(::toResponse)
+    fun listOpenTasks(
+        @RequestParam(name = "q", defaultValue = "") q: String,
+        @RequestParam(name = "category", required = false) category: TaskCategory?,
+        @RequestParam(name = "pricingType", required = false) pricingType: PricingType?,
+        @RequestParam(name = "budget", required = false) budget: BudgetFilter?,
+        @RequestParam(name = "after", required = false) after: String?,
+        @RequestParam(name = "limit", defaultValue = "20") limit: Int,
+    ): TaskFeedResponse = taskService.listFeed(q, category, pricingType, budget, after, limit)
+
+    @GetMapping("/{id}/edit")
+    fun getEditableTask(@PathVariable("id") id: Long, principal: Principal): TaskResponse =
+        taskService.getEditableTask(id, currentUserId(principal)).toResponse()
 
     @GetMapping("/{id}")
     fun getPublishedTask(@PathVariable("id") taskId: Long, principal: Principal): TaskDetailsResponse {
@@ -64,34 +76,26 @@ class TaskController(
             ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED)
         val userId = checkNotNull(user.id)
         return TaskDetailsResponse(
-            task = toResponse(task),
+            task = taskService.describeTasks(listOf(task)).single(),
             isOwner = task.customerId == userId,
             applicationState = if (user.role == UserRole.FREELANCER) {
                 applicationService.stateForFreelancer(task, userId)
             } else {
                 null
             },
+            canEdit = task.customerId == userId && taskService.canEdit(task),
         )
     }
 
     @GetMapping("/mine")
     fun listMyTasks(principal: Principal): List<TaskResponse> =
-        taskService.listCustomerTasks(currentUserId(principal)).map(::toResponse)
+        taskService.describeTasks(taskService.listCustomerTasks(currentUserId(principal)))
 
     private fun currentUserId(principal: Principal): Long {
         val user = userRepository.findByEmail(principal.name)
             ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED)
         return checkNotNull(user.id)
     }
-
-    private fun toResponse(task: Task): TaskResponse =
-        TaskResponse(
-            id = checkNotNull(task.id),
-            title = task.title,
-            description = task.description,
-            status = task.status,
-            budget = TaskBudget(task.budgetType, task.budgetAmount),
-        )
 
     @PatchMapping("/{id}")
     fun updateDraft(
@@ -105,8 +109,10 @@ class TaskController(
             title = request.title,
             description = request.description,
             budget = request.budget?.toBudget(),
+            options = request.options,
+            expectedVersion = request.expectedVersion,
         )
-        return toResponse(task)
+        return task.toResponse()
     }
 
 

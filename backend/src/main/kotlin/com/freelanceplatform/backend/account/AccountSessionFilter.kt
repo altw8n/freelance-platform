@@ -8,8 +8,8 @@ import org.springframework.security.core.context.SecurityContextHolder
 import org.springframework.security.core.userdetails.User as SecurityUser
 import org.springframework.web.filter.OncePerRequestFilter
 
-class AccountPrincipal(user: User) : SecurityUser(
-    user.email, user.passwordHash, user.emailVerifiedAt != null, true, true, true,
+class AccountPrincipal(user: User, verificationRequired: Boolean) : SecurityUser(
+    user.email, user.passwordHash, !verificationRequired || user.emailVerifiedAt != null, true, true, true,
     listOf(SimpleGrantedAuthority("ROLE_${user.role.name}")),
 ) {
     val userId: Long = checkNotNull(user.id)

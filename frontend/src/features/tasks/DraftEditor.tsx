@@ -1,64 +1,130 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useBlocker, useLocation, useNavigate, useParams } from 'react-router'
-import { listTasks, publishTask, saveDraft, taskErrorMessage, type Task, type TaskBudget } from './tasksApi'
+import { ApiError } from '../../api'
+import {
+  categoryLabels, experienceLabels, loadEditableTask, pricingLabels, publishTask, saveDraft, taskErrorMessage,
+  type PricingType, type Task, type TaskBudget, type TaskOptions,
+} from './tasksApi'
 
 const maxBudget = 2_147_483_647
 
-export function EditDraftPage() {
-  const { id } = useParams()
-  return <LoadDraft key={id} id={Number(id)} />
+type EditorFields = {
+  title: string
+  description: string
+  pricingType: PricingType
+  amount: string
+  hourlyMin: string
+  hourlyMax: string
+  openToOffers: boolean
+  category: NonNullable<TaskOptions['category']> | ''
+  experienceLevel: NonNullable<TaskOptions['experienceLevel']> | ''
+  estimatedDays: string
 }
 
-function LoadDraft({ id }: { id: number }) {
-  const [draft, setDraft] = useState<Task | null>(null)
+function initialFields(task?: Task): EditorFields {
+  return {
+    title: task?.title ?? '',
+    description: task?.description ?? '',
+    pricingType: task?.budget.pricingType ?? 'FIXED',
+    amount: String(task?.budget.amount ?? ''),
+    hourlyMin: String(task?.budget.hourlyMin ?? ''),
+    hourlyMax: String(task?.budget.hourlyMax ?? ''),
+    openToOffers: task?.budget.type === 'OPEN_TO_OFFERS',
+    category: task?.category ?? '',
+    experienceLevel: task?.experienceLevel ?? '',
+    estimatedDays: String(task?.estimatedDays ?? ''),
+  }
+}
+
+function invalidInteger(value: string, max: number): boolean {
+  return value !== '' && (!/^\d+$/.test(value) || Number(value) < 1 || Number(value) > max)
+}
+
+function budgetFrom(fields: EditorFields): TaskBudget | undefined {
+  const { pricingType } = fields
+  if (fields.openToOffers) return { pricingType, type: 'OPEN_TO_OFFERS' }
+  if (pricingType === 'FIXED') {
+    const amount = fields.amount.trim()
+    if (invalidInteger(amount, maxBudget)) return undefined
+    return amount ? { pricingType, type: 'FIXED', amount: Number(amount) } : { pricingType, type: 'UNSPECIFIED' }
+  }
+
+  const min = fields.hourlyMin.trim()
+  const max = fields.hourlyMax.trim()
+  if (invalidInteger(min, maxBudget) || invalidInteger(max, maxBudget)) return undefined
+  if (min && max && Number(max) < Number(min)) return undefined
+  return {
+    pricingType,
+    type: min && max ? 'HOURLY_RANGE' : 'UNSPECIFIED',
+    hourlyMin: min ? Number(min) : null,
+    hourlyMax: max ? Number(max) : null,
+  }
+}
+
+export function EditDraftPage() {
+  const { id } = useParams()
+  return <LoadTask key={id} id={Number(id)} />
+}
+
+function LoadTask({ id }: { id: number }) {
+  const [task, setTask] = useState<Task>()
   const [errorMessage, setErrorMessage] = useState('')
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     const controller = new AbortController()
-    listTasks(true, controller.signal).then((tasks) => {
-      if (controller.signal.aborted) return
-      const task = tasks.find((item) => item.id === id)
-      if (!task || task.status !== 'DRAFT') {
-        setErrorMessage('Этот черновик недоступен для редактирования.')
-      } else {
-        setDraft(task)
-      }
+    loadEditableTask(id, controller.signal).then((value) => {
+      if (!controller.signal.aborted) setTask(value)
     }).catch((error: unknown) => {
       if (!controller.signal.aborted) setErrorMessage(taskErrorMessage(error))
     })
     return () => controller.abort()
-  }, [id])
+  }, [id, attempt])
 
-  if (draft) return <DraftEditor draft={draft} />
+  if (task) return <DraftEditor draft={task} />
   return (
     <main className="workspace workspace-narrow">
       <Link to="/tasks/mine">Мои задачи</Link>
-      <h1>Редактирование черновика</h1>
-      {errorMessage ? <p className="error-message" role="alert">{errorMessage}</p> : <p role="status">Загружаем черновик…</p>}
+      <h1>Редактирование задачи</h1>
+      {errorMessage ? (
+        <div>
+          <p className="error-message" role="alert">{errorMessage}</p>
+          <div className="form-actions">
+            <Link to={`/tasks/${id}`}>Открыть задачу</Link>
+            <button type="button" className="secondary" onClick={() => {
+              setErrorMessage('')
+              setAttempt((current) => current + 1)
+            }}>Повторить</button>
+          </div>
+        </div>
+      ) : <p role="status">Загружаем задачу…</p>}
     </main>
   )
 }
 
 export function DraftEditor({ draft }: { draft?: Task }) {
   const navigate = useNavigate()
-  const location = useLocation()
-  const [title, setTitle] = useState(draft?.title ?? '')
-  const [description, setDescription] = useState(draft?.description ?? '')
-  const [budgetAmount, setBudgetAmount] = useState(draft?.budget?.type === 'FIXED' ? String(draft.budget.amount) : '')
-  const [openToOffers, setOpenToOffers] = useState(draft?.budget?.type === 'OPEN_TO_OFFERS')
+  const { state } = useLocation()
+  const [fields, setFields] = useState(() => initialFields(draft))
+  const [savedFields, setSavedFields] = useState(fields)
+  const [version, setVersion] = useState(draft?.publicationVersion)
   const [pending, setPending] = useState<'save' | 'publish' | null>(null)
-  const [savedValues, setSavedValues] = useState({ title, description, budgetAmount, openToOffers })
-  const [saveMessage, setSaveMessage] = useState(location.state?.saved ? 'Черновик сохранён.' : '')
-  const [errorMessage, setErrorMessage] = useState<string>(location.state?.publicationError ?? '')
+  const [saveMessage, setSaveMessage] = useState(state?.saved ? 'Черновик сохранён.' : '')
+  const [errorMessage, setErrorMessage] = useState<string>(state?.publicationError ?? '')
+  const [stale, setStale] = useState(false)
   const allowNavigation = useRef(false)
-  const hasChanges = title !== savedValues.title || description !== savedValues.description
-    || budgetAmount !== savedValues.budgetAmount || openToOffers !== savedValues.openToOffers
-  const hasText = title.trim() !== '' || description.trim() !== ''
-  const amountText = budgetAmount.trim()
-  const amount = Number(amountText)
-  const invalidBudget = !openToOffers && amountText !== '' && (!/^\d+$/.test(amountText) || amount < 1 || amount > maxBudget)
-  const hasBudget = openToOffers || (amountText !== '' && !invalidBudget)
-  const canPublish = title.trim() !== '' && description.trim() !== '' && hasBudget
+  const isOpen = draft?.status === 'OPEN'
+  const hasChanges = Object.keys(fields).some((key) => fields[key as keyof EditorFields] !== savedFields[key as keyof EditorFields])
+  const titleLength = fields.title.trim().length
+  const descriptionLength = fields.description.trim().length
+  const hasText = titleLength > 0 || descriptionLength > 0
+  const days = fields.estimatedDays.trim()
+  const invalidDays = invalidInteger(days, 3650)
+  const budget = budgetFrom(fields)
+  const canSave = hasText && Boolean(budget) && !invalidDays
+  const titleReady = titleLength >= 8 && titleLength <= 120
+  const descriptionReady = descriptionLength >= 40 && descriptionLength <= 20_000
+  const canPublish = canSave && titleReady && descriptionReady && budget?.type !== 'UNSPECIFIED'
   const blocker = useBlocker(({ currentLocation, nextLocation }) =>
     !allowNavigation.current && hasChanges && currentLocation.pathname !== nextLocation.pathname)
 
@@ -80,23 +146,38 @@ export function DraftEditor({ draft }: { draft?: Task }) {
     return () => window.removeEventListener('beforeunload', warnBeforeLeaving)
   }, [hasChanges])
 
-  function goTo(path: string, state: Record<string, unknown>, replace = false) {
+  function update<K extends keyof EditorFields>(name: K, value: EditorFields[K]) {
+    setFields((current) => ({ ...current, [name]: value }))
+    setSaveMessage('')
+  }
+
+  function goTo(path: string, nextState: Record<string, unknown>, replace = false) {
     allowNavigation.current = true
-    void navigate(path, { state, replace })
+    void navigate(path, { state: nextState, replace })
   }
 
   async function save(publish: boolean) {
-    if (pending || !hasText || invalidBudget || (publish && !canPublish)) return
+    if (pending || stale || !canSave || !budget || ((publish || isOpen) && !canPublish)) return
     setPending(publish ? 'publish' : 'save')
     setErrorMessage('')
     setSaveMessage('')
     let task: Task | undefined
     try {
-      const budget: TaskBudget = openToOffers
-        ? { type: 'OPEN_TO_OFFERS' }
-        : amountText ? { type: 'FIXED', amount } : { type: 'UNSPECIFIED' }
-      task = await saveDraft({ title, description, budget }, draft?.id)
-      setSavedValues({ title, description, budgetAmount, openToOffers })
+      task = await saveDraft({
+        title: fields.title,
+        description: fields.description,
+        budget,
+        expectedVersion: isOpen ? version : undefined,
+        options: {
+          category: fields.category || null,
+          experienceLevel: fields.experienceLevel || null,
+          estimatedDays: days ? Number(days) : null,
+        },
+      }, draft?.id)
+      const saved = initialFields(task)
+      setFields(saved)
+      setSavedFields(saved)
+      setVersion(task.publicationVersion)
       if (publish) {
         await publishTask(task.id)
         goTo('/tasks/mine', { published: true }, true)
@@ -111,6 +192,10 @@ export function DraftEditor({ draft }: { draft?: Task }) {
         goTo(`/tasks/${task.id}/edit`, { saved: true, publicationError: message }, true)
       } else {
         if (publish && task) setSaveMessage('Черновик сохранён.')
+        if (isOpen && error instanceof ApiError && error.status === 409) {
+          const latest = await loadEditableTask(draft.id, new AbortController().signal).catch(() => undefined)
+          setStale(latest?.publicationVersion !== version)
+        }
         setErrorMessage(message)
       }
     } finally {
@@ -123,54 +208,82 @@ export function DraftEditor({ draft }: { draft?: Task }) {
     void save(false)
   }
 
+  const hourly = fields.pricingType === 'HOURLY'
+  const title = isOpen ? 'Редактирование задачи' : draft ? 'Редактирование черновика' : 'Новая задача'
   return (
     <main className="workspace workspace-narrow">
-      <Link to="/tasks/mine">Мои задачи</Link>
-      <h1>{draft ? 'Редактирование черновика' : 'Новая задача'}</h1>
+      <Link to={isOpen ? `/tasks/${draft.id}` : '/tasks/mine'}>{isOpen ? 'К задаче' : 'Мои задачи'}</Link>
+      <h1>{title}</h1>
       <form className="field-layout editor-form" onSubmit={handleSubmit} aria-busy={pending !== null}>
         <label htmlFor="task-title">Название задачи</label>
-        <input id="task-title" maxLength={255} value={title} disabled={pending !== null}
-          onChange={(event) => {
-            setTitle(event.target.value)
-            setSaveMessage('')
-          }} />
+        <input id="task-title" maxLength={isOpen ? Math.max(120, savedFields.title.length) : 255} value={fields.title} disabled={pending !== null}
+          aria-describedby="task-title-hint" placeholder="Например, Telegram-бот для записи клиентов"
+          onChange={(event) => update('title', event.target.value)} />
+        <p id="task-title-hint" className="field-note">Для публикации от 8 до 120 символов.</p>
         <label htmlFor="task-description">Описание</label>
-        <p id="description-hint" className="field-note">Что нужно сделать и какой результат вы хотите получить?</p>
-        <textarea id="task-description" rows={8} value={description} disabled={pending !== null}
-          aria-describedby="description-hint"
-          onChange={(event) => {
-            setDescription(event.target.value)
-            setSaveMessage('')
-          }} />
-        <label htmlFor="task-budget">Бюджет, ₽</label>
-        <input id="task-budget" type="text" inputMode="numeric" value={budgetAmount}
-          disabled={pending !== null || openToOffers} aria-invalid={invalidBudget || undefined}
-          aria-describedby={invalidBudget ? 'budget-error' : undefined}
-          onChange={(event) => {
-            setBudgetAmount(event.target.value)
-            setSaveMessage('')
-          }} />
-        {invalidBudget && <p id="budget-error" className="error-message" role="alert">Укажите целое число рублей от 1 до 2 147 483 647.</p>}
+        <p id="description-hint" className="field-note">
+          Расскажите, что нужно сделать, какой результат ожидаете, какие материалы уже есть и какие ограничения важны.
+          Для публикации нужно от 40 до 20 000 символов.
+        </p>
+        <textarea id="task-description" rows={8} maxLength={Math.max(20_000, savedFields.description.length)}
+          value={fields.description} disabled={pending !== null}
+          aria-describedby="description-hint" onChange={(event) => update('description', event.target.value)} />
+        <label htmlFor="task-pricing">Тип бюджета</label>
+        <select id="task-pricing" value={fields.pricingType} disabled={pending !== null}
+          onChange={(event) => update('pricingType', event.target.value as PricingType)}>
+          {Object.entries(pricingLabels).map(([value, name]) => <option key={value} value={value}>{name}</option>)}
+        </select>
+        {(hourly ? [
+          { name: 'hourlyMin', label: 'Минимальная ставка, ₽/час' },
+          { name: 'hourlyMax', label: 'Максимальная ставка, ₽/час' },
+        ] as const : [{ name: 'amount', label: 'Бюджет, ₽ за работу' }] as const).map(({ name, label }) => (
+          <div key={name} className="field-layout">
+            <label htmlFor={`task-${name}`}>{label}</label>
+            <input id={`task-${name}`} type="text" inputMode="numeric" value={fields[name]}
+              disabled={pending !== null || fields.openToOffers} aria-invalid={!budget}
+              aria-describedby={budget ? undefined : 'budget-error'} onChange={(event) => update(name, event.target.value)} />
+          </div>
+        ))}
+        {!budget && <p id="budget-error" className="error-message" role="alert">
+          {hourly ? 'Введите целые положительные ставки. Максимальная ставка должна быть не ниже минимальной.' : 'Укажите целую сумму от 1 до 2 147 483 647 ₽.'}
+        </p>}
         <div className="budget-option">
-          <input id="task-open-budget" type="checkbox" checked={openToOffers} disabled={pending !== null}
-            onChange={(event) => {
-              setOpenToOffers(event.target.checked)
-              setBudgetAmount('')
-              setSaveMessage('')
-            }} />
-          <label htmlFor="task-open-budget">Не могу самостоятельно оценить бюджет, жду предложений</label>
+          <input id="task-open-budget" type="checkbox" checked={fields.openToOffers} disabled={pending !== null}
+            onChange={(event) => update('openToOffers', event.target.checked)} />
+          <label htmlFor="task-open-budget">{hourly ? 'Ставка обсуждается' : 'Бюджет обсуждается'}</label>
         </div>
-        {!canPublish && <p className="field-note">Для публикации заполните название и описание, укажите сумму или отметьте, что ждёте предложений.</p>}
+        <label htmlFor="task-category">Категория (необязательно)</label>
+        <select id="task-category" value={fields.category} disabled={pending !== null}
+          onChange={(event) => update('category', event.target.value as EditorFields['category'])}>
+          <option value="">Не выбрана</option>
+          {Object.entries(categoryLabels).map(([value, name]) => <option key={value} value={value}>{name}</option>)}
+        </select>
+        <label htmlFor="task-experience">Уровень исполнителя</label>
+        <select id="task-experience" value={fields.experienceLevel} disabled={pending !== null}
+          onChange={(event) => update('experienceLevel', event.target.value as EditorFields['experienceLevel'])}>
+          <option value="">Не важно</option>
+          {Object.entries(experienceLabels).map(([value, name]) => <option key={value} value={value}>{name}</option>)}
+        </select>
+        <label htmlFor="task-days">Предполагаемый срок в днях (необязательно)</label>
+        <input id="task-days" type="text" inputMode="numeric" value={fields.estimatedDays} disabled={pending !== null}
+          aria-invalid={invalidDays} aria-describedby={invalidDays ? 'task-days-error' : undefined}
+          onChange={(event) => update('estimatedDays', event.target.value)} />
+        {invalidDays && <p id="task-days-error" className="error-message" role="alert">Укажите срок от 1 до 3650 дней.</p>}
+        {budget?.type === 'UNSPECIFIED' && <p className="field-note">Для публикации заполните бюджет или выберите «Обсуждается».</p>}
         {saveMessage && <p className="notice" role="status">{saveMessage}</p>}
         {draft && hasChanges && !pending && <p className="field-note">Есть несохранённые изменения.</p>}
         {errorMessage && <p className="error-message" role="alert">{errorMessage}</p>}
+        {stale && <Link to={`/tasks/${draft?.id}`}>Открыть актуальную задачу</Link>}
         <div className="form-actions">
-          <button type="submit" className={canPublish ? 'secondary' : ''} disabled={pending !== null || !hasText || invalidBudget}>
-            {pending === 'save' ? 'Подождите…' : 'Сохранить черновик'}
+          <button type="submit" className={canPublish && !isOpen ? 'secondary' : ''}
+            disabled={pending !== null || stale || !(isOpen ? canPublish : canSave)}>
+            {pending === 'save' ? 'Подождите…' : isOpen ? 'Сохранить изменения' : 'Сохранить черновик'}
           </button>
-          <button type="button" disabled={pending !== null || !canPublish} onClick={() => void save(true)}>
-            {pending === 'publish' ? 'Подождите…' : 'Опубликовать'}
-          </button>
+          {!isOpen && (
+            <button type="button" disabled={pending !== null || !canPublish} onClick={() => void save(true)}>
+              {pending === 'publish' ? 'Подождите…' : 'Опубликовать'}
+            </button>
+          )}
         </div>
       </form>
     </main>

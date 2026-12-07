@@ -33,11 +33,12 @@ export async function signIn(email: string, password: string): Promise<Account> 
   return account
 }
 
-export async function register(email: string, password: string, role: AccountRole): Promise<void> {
-  await writeRequest('/api/accounts/register', {
+export async function register(email: string, password: string, role: AccountRole): Promise<{ emailVerificationRequired: boolean }> {
+  const response = await writeRequest('/api/accounts/register', {
     method: 'POST',
     ...jsonBody({ email, password, role }),
   })
+  return response.json() as Promise<{ emailVerificationRequired: boolean }>
 }
 
 export async function signOut(): Promise<void> {

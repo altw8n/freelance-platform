@@ -2,6 +2,7 @@
 package com.freelanceplatform.backend.application
 
 import com.freelanceplatform.backend.profile.FreelancerProfileResponse
+import com.freelanceplatform.backend.task.PricingType
 import jakarta.validation.constraints.DecimalMax
 import jakarta.validation.constraints.Digits
 import jakarta.validation.constraints.NotBlank
@@ -32,11 +33,15 @@ data class CreateTaskApplicationRequest(
     @field:NotBlank
     @field:Size(max = 2000)
     val terms: String,
+    val pricingType: PricingType = PricingType.FIXED,
+    val expectedTaskVersion: Int? = null,
 )
 
 data class TaskApplicationResponse(
     val id: Long,
+    val freelancerId: Long,
     val price: Int,
+    val pricingType: PricingType,
     val durationDays: Int,
     val terms: String,
     val profile: FreelancerProfileResponse,

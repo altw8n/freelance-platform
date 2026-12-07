@@ -24,8 +24,9 @@ class TaskApplicationService(
             selectedApplicationId != null && selectedApplicationId == ownApplicationId -> TaskApplicationState.SELECTED
             selectedApplicationId != null && ownApplicationId != null -> TaskApplicationState.NOT_SELECTED
             selectedApplicationId != null -> TaskApplicationState.CLOSED
+            task.status != TaskStatus.OPEN -> TaskApplicationState.CLOSED
             ownApplicationId != null -> TaskApplicationState.SENT
-            !profiles.existsById(freelancerId) -> TaskApplicationState.PROFILE_REQUIRED
+            !profiles.isReadyForApplications(freelancerId) -> TaskApplicationState.PROFILE_REQUIRED
             else -> TaskApplicationState.AVAILABLE
         }
     }
@@ -36,16 +37,23 @@ class TaskApplicationService(
         freelancerId: Long,
         request: CreateTaskApplicationRequest,
     ) {
-        val task = tasks.findLockedByIdAndStatus(taskId, TaskStatus.PUBLISHED)
+        val task = tasks.findLockedById(taskId)?.takeUnless { it.status == TaskStatus.DRAFT }
             ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "Задача недоступна")
         if (task.selectedApplicationId != null) {
             throw ResponseStatusException(HttpStatus.CONFLICT, "Заказчик уже выбрал исполнителя")
         }
+        if (task.status != TaskStatus.OPEN) {
+            throw ResponseStatusException(HttpStatus.CONFLICT, "Приём откликов завершён")
+        }
+        val viewedVersion = request.expectedTaskVersion ?: 1
+        if (viewedVersion != task.publicationVersion) {
+            throw ResponseStatusException(HttpStatus.CONFLICT, "Заказчик обновил задачу. Проверьте новые условия перед отправкой.")
+        }
 
-        if (!profiles.existsById(freelancerId)) {
+        if (profiles.findLockedByUserId(freelancerId) == null || !profiles.isReadyForApplications(freelancerId)) {
             throw ResponseStatusException(
                 HttpStatus.CONFLICT,
-                "Перед отправкой отклика заполните профиль",
+                "Для отклика добавьте в профиль имя, фамилию, хотя бы один навык и один проект",
             )
         }
 
@@ -60,7 +68,7 @@ class TaskApplicationService(
     @Transactional(readOnly = true)
     fun listForCustomer(taskId: Long, customerId: Long): List<TaskApplicationResponse> {
         val task = tasks.findByIdOrNull(taskId)
-        if (task?.status != TaskStatus.PUBLISHED || task.customerId != customerId) {
+        if (task == null || task.status == TaskStatus.DRAFT || task.customerId != customerId) {
             throw ResponseStatusException(HttpStatus.NOT_FOUND, "Задача недоступна")
         }
 
@@ -72,13 +80,16 @@ class TaskApplicationService(
     @Transactional
     fun select(taskId: Long, applicationId: Long, customerId: Long) {
         val task = tasks.findByIdAndCustomerId(taskId, customerId)
-        if (task?.status != TaskStatus.PUBLISHED || !applications.belongsToTask(taskId, applicationId)) {
+        if (task == null || task.status == TaskStatus.DRAFT || !applications.belongsToTask(taskId, applicationId)) {
             throw ResponseStatusException(HttpStatus.NOT_FOUND, "Отклик недоступен")
         }
         val currentSelection = task.selectedApplicationId
         if (currentSelection == applicationId) return
         if (currentSelection != null) {
             throw ResponseStatusException(HttpStatus.CONFLICT, "Исполнитель уже выбран")
+        }
+        if (task.status != TaskStatus.OPEN) {
+            throw ResponseStatusException(HttpStatus.CONFLICT, "Задача закрыта для выбора исполнителя")
         }
         task.selectApplication(applicationId)
     }

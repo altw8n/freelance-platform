@@ -1,11 +1,11 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router'
 import { ApiError } from '../../api'
 import {
   getTaskDetails, listApplications, selectApplication, sendApplication,
   type TaskApplication, type TaskDetails,
 } from './applicationsApi'
-import { budgetLabel, formatRubles } from './tasksApi'
+import { budgetLabel, categoryLabels, experienceLabels, formatRubles, pricingLabels, taskStatusLabel, type PricingType } from './tasksApi'
 
 const maxInteger = 2_147_483_647
 const applicationStatus: Partial<Record<NonNullable<TaskDetails['applicationState']>, string>> = {
@@ -23,6 +23,12 @@ export function TaskDetailsPage() {
 function TaskDetailsContent({ id }: { id: string }) {
   const [details, setDetails] = useState<TaskDetails>()
   const [error, setError] = useState('')
+  const [attempt, setAttempt] = useState(0)
+  const markAgreement = useCallback(() => {
+    setDetails((current) => current && current.task.status === 'OPEN'
+      ? { ...current, task: { ...current.task, status: 'AGREEMENT' } }
+      : current)
+  }, [])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -35,7 +41,7 @@ function TaskDetailsContent({ id }: { id: string }) {
         : 'Не удалось загрузить задачу. Обновите страницу.')
     })
     return () => controller.abort()
-  }, [id])
+  }, [id, attempt])
 
   if (!details) {
     return (
@@ -46,7 +52,7 @@ function TaskDetailsContent({ id }: { id: string }) {
     )
   }
 
-  const { task, isOwner, applicationState } = details
+  const { task, isOwner, applicationState, canEdit } = details
   const budget = budgetLabel(task.budget)
   const statusMessage = applicationState && applicationStatus[applicationState]
   return (
@@ -55,22 +61,39 @@ function TaskDetailsContent({ id }: { id: string }) {
         <Link to={isOwner ? '/tasks/mine' : '/tasks'}>{isOwner ? 'Мои задачи' : 'Лента'}</Link>
         <h1>{task.title ?? 'Задача'}</h1>
       </header>
+      <p className="field-note">Статус: {taskStatusLabel[task.status]}</p>
+      {canEdit && task.status === 'OPEN' && <p><Link to={`/tasks/${id}/edit`}>Редактировать задачу</Link></p>}
       {budget && <p className="task-budget">Бюджет: {budget}</p>}
+      {task.category && <p className="field-note">Категория: {categoryLabels[task.category]}</p>}
+      {task.experienceLevel && <p className="field-note">Уровень: {experienceLabels[task.experienceLevel]}</p>}
+      {task.estimatedDays && <p className="field-note">Предполагаемый срок: {task.estimatedDays} дн.</p>}
       {task.description && <p className="task-description">{task.description}</p>}
       {statusMessage && <p className="notice" role="status">{statusMessage}</p>}
       {applicationState === 'PROFILE_REQUIRED' && (
-        <p className="notice">Чтобы отправить отклик, <Link to="/profile">заполните профиль</Link>.</p>
+        <p className="notice">
+          Чтобы откликнуться, <Link to={`/profile?task=${id}`}>заполните профиль</Link>. Укажите имя и фамилию,
+          добавьте хотя бы один навык и один проект.
+        </p>
       )}
-      {applicationState === 'AVAILABLE' && <ApplicationForm id={id} />}
-      {isOwner && <ApplicationsList id={id} />}
+      {applicationState === 'AVAILABLE' && (
+        <ApplicationForm id={id} initialPricing={task.budget.pricingType} version={task.publicationVersion}
+          onConflict={() => setAttempt((current) => current + 1)} />
+      )}
+      {isOwner && <ApplicationsList id={id} onSelection={markAgreement} />}
     </main>
   )
 }
 
-function ApplicationForm({ id }: { id: string }) {
+function ApplicationForm({ id, initialPricing, version, onConflict }: {
+  id: string
+  initialPricing: PricingType
+  version: number
+  onConflict: () => void
+}) {
   const [pending, setPending] = useState(false)
   const [sent, setSent] = useState(false)
   const [error, setError] = useState('')
+  const [pricingType, setPricingType] = useState(initialPricing)
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -90,10 +113,13 @@ function ApplicationForm({ id }: { id: string }) {
         price: Number(data.get('price')),
         durationDays: Number(data.get('durationDays')),
         terms,
+        pricingType,
+        expectedTaskVersion: version,
       })
       setSent(true)
     } catch (failure) {
       setError(applicationErrorMessage(failure))
+      if (failure instanceof ApiError && failure.status === 409) onConflict()
     } finally {
       setPending(false)
     }
@@ -105,7 +131,12 @@ function ApplicationForm({ id }: { id: string }) {
     <section className="task-details-section">
       <h2>Откликнуться</h2>
       <form className="field-layout editor-form" onSubmit={(event) => void submit(event)} aria-busy={pending}>
-        <label htmlFor="application-price">Ваша цена, ₽</label>
+        <label htmlFor="application-pricing">Тип цены</label>
+        <select id="application-pricing" value={pricingType} disabled={pending}
+          onChange={(event) => setPricingType(event.target.value as PricingType)}>
+          {Object.entries(pricingLabels).map(([value, name]) => <option key={value} value={value}>{name}</option>)}
+        </select>
+        <label htmlFor="application-price">{pricingType === 'HOURLY' ? 'Ваша ставка, ₽/час' : 'Ваша цена, ₽ за работу'}</label>
         <input id="application-price" name="price" type="number" min={1} max={maxInteger}
           step={1} required disabled={pending} />
         <label htmlFor="application-duration">Срок, календарных дней</label>
@@ -136,7 +167,7 @@ function applicationErrorMessage(error: unknown): string {
   return 'Не удалось отправить отклик. Попробуйте ещё раз.'
 }
 
-function ApplicationsList({ id }: { id: string }) {
+function ApplicationsList({ id, onSelection }: { id: string; onSelection: () => void }) {
   const [applications, setApplications] = useState<TaskApplication[]>()
   const [error, setError] = useState(false)
   const [attempt, setAttempt] = useState(0)
@@ -148,12 +179,15 @@ function ApplicationsList({ id }: { id: string }) {
   useEffect(() => {
     const controller = new AbortController()
     listApplications(id, controller.signal).then((value) => {
-      if (!controller.signal.aborted) setApplications(value)
+      if (!controller.signal.aborted) {
+        setApplications(value)
+        if (value.some((application) => application.selected)) onSelection()
+      }
     }).catch(() => {
       if (!controller.signal.aborted) setError(true)
     })
     return () => controller.abort()
-  }, [id, attempt])
+  }, [id, attempt, onSelection])
 
   async function confirmSelection(applicationId: number) {
     if (selecting) return
@@ -166,6 +200,7 @@ function ApplicationsList({ id }: { id: string }) {
         selected: application.id === applicationId,
       })))
       setConfirmingId(undefined)
+      onSelection()
     } catch (failure) {
       if (failure instanceof ApiError && failure.status === 409) {
         setConfirmingId(undefined)
@@ -196,21 +231,15 @@ function ApplicationsList({ id }: { id: string }) {
       {selectionError && <p className="error-message" role="alert">{selectionError}</p>}
       {applications && applications.length > 0 && (
         <ul className="task-list">
-          {applications.map(({ id: applicationId, price, durationDays, terms, profile, selected }) => (
+          {applications.map(({ id: applicationId, freelancerId, price, pricingType, durationDays, terms, profile, selected }) => (
             <li key={applicationId} className={selected ? 'task-item expanded' : 'task-item'}>
               <h3>{[profile.lastName, profile.firstName, profile.middleName].filter(Boolean).join(' ')}</h3>
               {selected && <p className="field-note" role="status">Исполнитель выбран</p>}
-              <p className="task-budget">{formatRubles(price)} · Срок: {durationDays} дн.</p>
+              {profile.specialization && <p className="field-note">{profile.specialization}</p>}
+              {profile.skills?.length > 0 && <p className="field-note">{profile.skills.slice(0, 5).join(' · ')}</p>}
+              <p className="task-budget">{formatRubles(price)}{pricingType === 'HOURLY' ? '/час' : ' за работу'} · Срок: {durationDays} дн.</p>
               <p className="task-description">{terms}</p>
-              <details className="application-profile">
-                <summary>Профиль исполнителя</summary>
-                {profile.university && <p>{profile.university}</p>}
-                {profile.about && <p className="task-description">{profile.about}</p>}
-                {profile.githubUrl && <a href={profile.githubUrl}>GitHub</a>}
-                {!profile.university && !profile.about && !profile.githubUrl && (
-                  <p className="field-note">Дополнительные сведения пока не заполнены.</p>
-                )}
-              </details>
+              <Link to={`/freelancers/${freelancerId}?task=${id}`}>Профиль исполнителя</Link>
               {!hasSelection && confirmingId === undefined && (
                 <div className="form-actions">
                   <button type="button" className="secondary" onClick={() => {

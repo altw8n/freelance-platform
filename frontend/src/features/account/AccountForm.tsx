@@ -45,8 +45,11 @@ export function AccountForm({ mode, onSignIn }: Props) {
           setErrorMessage('Выберите роль на платформе.')
           return
         }
-        await register(email.trim(), password, role)
-        navigate('/check-email', { replace: true, state: { registeredEmail: email.trim(), afterRegistration: true } })
+        const { emailVerificationRequired } = await register(email.trim(), password, role)
+        navigate(emailVerificationRequired ? '/check-email' : '/login', {
+          replace: true,
+          state: { registeredEmail: email.trim(), afterRegistration: true },
+        })
       } else {
         const account = await signIn(email.trim(), password)
         onSignIn(account)
@@ -65,6 +68,9 @@ export function AccountForm({ mode, onSignIn }: Props) {
       <p className="wordmark">Платформа цифровых задач</p>
       <section className="account-panel">
         <h1>{isRegistration ? 'Создать аккаунт' : 'Вход в аккаунт'}</h1>
+        {!isRegistration && location.state?.afterRegistration && !errorMessage && (
+          <p className="notice" role="status">Аккаунт создан. Войдите с вашим паролем.</p>
+        )}
         <form className="field-layout" onSubmit={handleSubmit} aria-busy={pending}>
           {isRegistration && (
             <fieldset className="role-fieldset" aria-describedby="role-hint">

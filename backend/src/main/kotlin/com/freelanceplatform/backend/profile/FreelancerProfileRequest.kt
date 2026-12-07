@@ -23,4 +23,10 @@ data class FreelancerProfileRequest(
 
     @field:Size(max = 2000)
     val about: String? = null,
+
+    @field:Size(max = 120)
+    val specialization: String? = null,
+
+    @field:Size(max = 20)
+    val skills: List<String?>? = null,
 )

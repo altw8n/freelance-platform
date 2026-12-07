@@ -1,5 +1,6 @@
 package com.freelanceplatform.backend.profile
 
+import java.util.Locale
 import org.springframework.data.repository.findByIdOrNull
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
@@ -9,6 +10,8 @@ import org.springframework.web.server.ResponseStatusException
 @Service
 class FreelancerProfileService(
     private val profileRepository: FreelancerProfileRepository,
+    private val skillsRepository: ProfileSkillsRepository,
+    private val portfolioRepository: PortfolioProjectRepository,
 ) {
     private val githubProfilePattern =
         Regex("""https://(?:www\.)?github\.com/[A-Za-z0-9][A-Za-z0-9-]{0,38}/?""")
@@ -18,8 +21,15 @@ class FreelancerProfileService(
         val profile = profileRepository.findByIdOrNull(userId)
             ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "Профиль ещё не заполнен")
 
-        return FreelancerProfileResponse.from(profile)
+        return FreelancerProfileResponse.from(profile, skillsRepository.list(userId))
     }
+
+    @Transactional(readOnly = true)
+    fun getPublicProfile(userId: Long): PublicFreelancerProfileResponse =
+        PublicFreelancerProfileResponse(
+            profile = getProfile(userId),
+            projects = portfolioRepository.findAllByOwnerIdOrderByIdDesc(userId).map(PortfolioProjectResponse::from),
+        )
 
     @Transactional
     fun saveProfile(userId: Long, request: FreelancerProfileRequest): FreelancerProfileResponse {
@@ -31,6 +41,11 @@ class FreelancerProfileService(
             )
         }
 
+        val skills = request.skills?.mapNotNull { it?.trim()?.replace(Regex("""(?U)\s+"""), " ") }
+            ?.filter { it.isNotEmpty() }?.distinctBy { it.lowercase(Locale.ROOT) }
+        if (skills?.any { it.length > 50 } == true) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Каждый навык должен содержать не более 50 символов")
+        }
         val profile = FreelancerProfileResponse(
             firstName = request.firstName.trim(),
             lastName = request.lastName.trim(),
@@ -38,6 +53,7 @@ class FreelancerProfileService(
             university = optionalText(request.university),
             githubUrl = githubUrl,
             about = optionalText(request.about),
+            specialization = optionalText(request.specialization),
         )
 
         profileRepository.saveProfile(
@@ -48,9 +64,11 @@ class FreelancerProfileService(
             university = profile.university,
             githubUrl = profile.githubUrl,
             about = profile.about,
+            specialization = request.specialization?.trim(),
         )
 
-        return profile
+        skills?.let { skillsRepository.replace(userId, it) }
+        return getProfile(userId)
     }
 
     private fun optionalText(value: String?): String? =

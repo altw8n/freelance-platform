@@ -28,5 +28,8 @@ class FreelancerProfile(
 
     @field:Column(columnDefinition = "TEXT")
     var about: String?,
+
+    @field:Column(length = 120)
+    var specialization: String? = null,
 )
 

@@ -29,21 +29,45 @@ class TaskPublicationIntegrationTest @Autowired constructor(
     fun `draft appears in feed after publication`() {
         val customerId = createCustomer()
         val taskId = createDraft(customerId)
-        assertFalse(taskService.listPublishedTasks().any { it.id == taskId })
+        assertFalse(taskService.listFeed("Бот для записи", null, null, null, null, 50).items.any { it.id == taskId })
         taskService.publishTask(taskId, customerId)
         entityManager.flush()
         entityManager.clear()
-        val published = taskService.listPublishedTasks().single { it.id == taskId }
-        assertEquals(TaskStatus.PUBLISHED, published.status)
-        assertEquals(customerId, published.customerId)
-        assertEquals(TaskBudgetType.FIXED, published.budgetType)
-        assertEquals(30_000, published.budgetAmount)
+        val published = taskService.listFeed("БОТ ДЛЯ ЗАПИСИ", null, PricingType.FIXED, BudgetFilter.KNOWN, null, 50)
+            .items.single { it.id == taskId }
+        assertEquals(TaskStatus.OPEN, published.status)
+        assertEquals(TaskBudgetType.FIXED, published.budget.type)
+        assertEquals(30_000, published.budget.amount)
+        assertNotNull(published.publishedAt)
+    }
+
+    @Test
+    fun `hourly budget filters and cursor preserve distinct pages`() {
+        val customerId = createCustomer()
+        val title = "Проект ${UUID.randomUUID()}"
+        val description = "Нужно сделать бота, который подтверждает заявки клиентов."
+        val fixedId = assertNotNull(taskService.createDraft(customerId, title, description,
+            TaskBudget(TaskBudgetType.FIXED, 30_000)).id)
+        val rangeId = assertNotNull(taskService.createDraft(customerId, title, description,
+            TaskBudget(TaskBudgetType.HOURLY_RANGE, pricingType = PricingType.HOURLY, hourlyMin = 700, hourlyMax = 1200)).id)
+        val unknownId = assertNotNull(taskService.createDraft(customerId, title, description,
+            TaskBudget(TaskBudgetType.OPEN_TO_OFFERS, pricingType = PricingType.HOURLY)).id)
+        listOf(fixedId, rangeId, unknownId).forEach { taskService.publishTask(it, customerId) }
+        entityManager.flush()
+        entityManager.clear()
+
+        val firstPage = taskService.listFeed(title, null, PricingType.HOURLY, null, null, 1)
+        val secondPage = taskService.listFeed(title, null, PricingType.HOURLY, null, assertNotNull(firstPage.nextCursor), 1)
+        assertEquals(listOf(unknownId, rangeId), (firstPage.items + secondPage.items).map { it.id })
+        assertEquals(null, secondPage.nextCursor)
+        val known = taskService.listFeed(title, null, PricingType.HOURLY, BudgetFilter.KNOWN, null, 10)
+        assertEquals(listOf(rangeId), known.items.map { it.id })
     }
 
     @Test
     fun `draft without a budget cannot be published`() {
         val customerId = createCustomer()
-        val draft = taskService.createDraft(customerId, "Бот для записи", "Подтверждать заявки")
+        val draft = taskService.createDraft(customerId, "Бот для записи", "Нужно сделать бота, который подтверждает заявки клиентов.")
         val taskId = assertNotNull(draft.id)
 
         assertFailsWith<TaskPublicationException> { taskService.publishTask(taskId, customerId) }
@@ -61,7 +85,7 @@ class TaskPublicationIntegrationTest @Autowired constructor(
         entityManager.clear()
 
         val published = taskRepository.findById(taskId).orElseThrow()
-        assertEquals(TaskStatus.PUBLISHED, published.status)
+        assertEquals(TaskStatus.OPEN, published.status)
         assertEquals(TaskBudgetType.OPEN_TO_OFFERS, published.budgetType)
         assertEquals(null, published.budgetAmount)
     }
@@ -93,7 +117,7 @@ class TaskPublicationIntegrationTest @Autowired constructor(
 
         val myTasks = taskService.listCustomerTasks(customerId)
         assertEquals(listOf(draftId, publishedId), myTasks.map { it.id })
-        assertEquals(listOf(TaskStatus.DRAFT, TaskStatus.PUBLISHED), myTasks.map { it.status })
+        assertEquals(listOf(TaskStatus.DRAFT, TaskStatus.OPEN), myTasks.map { it.status })
     }
 
     @Test
@@ -114,7 +138,7 @@ class TaskPublicationIntegrationTest @Autowired constructor(
 
     private fun createDraft(customerId: Long): Long {
         val task = taskService.createDraft(
-            customerId, "Бот для записи", "Подтверждать заявки", TaskBudget(TaskBudgetType.FIXED, 30_000),
+            customerId, "Бот для записи", "Нужно сделать бота, который подтверждает заявки клиентов.", TaskBudget(TaskBudgetType.FIXED, 30_000),
         )
         return assertNotNull(task.id)
     }

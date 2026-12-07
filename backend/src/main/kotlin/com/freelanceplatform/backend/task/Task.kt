@@ -8,6 +8,7 @@ import jakarta.persistence.GeneratedValue
 import jakarta.persistence.GenerationType
 import jakarta.persistence.Id
 import jakarta.persistence.Table
+import java.time.Instant
 
 @Entity
 @Table(name = "tasks")
@@ -40,29 +41,89 @@ class Task(
     var budgetAmount: Int? = null
         protected set
 
+    @field:Enumerated(EnumType.STRING)
+    @field:Column(name = "pricing_type", nullable = false, length = 16)
+    var pricingType: PricingType = PricingType.FIXED
+        protected set
+
+    @field:Column(name = "hourly_min")
+    var hourlyMin: Int? = null
+        protected set
+
+    @field:Column(name = "hourly_max")
+    var hourlyMax: Int? = null
+        protected set
+
+    @field:Enumerated(EnumType.STRING)
+    @field:Column(length = 20)
+    var category: TaskCategory? = null
+        protected set
+
+    @field:Enumerated(EnumType.STRING)
+    @field:Column(name = "experience_level", length = 16)
+    var experienceLevel: ExperienceLevel? = null
+        protected set
+
+    @field:Column(name = "estimated_days")
+    var estimatedDays: Int? = null
+        protected set
+
+    @field:Column(name = "published_at")
+    var publishedAt: Instant? = null
+        protected set
+
+    @field:Column(name = "publication_version", nullable = false)
+    var publicationVersion: Int = 0
+        protected set
+
     @field:Column(name = "selected_application_id")
     var selectedApplicationId: Long? = null
         protected set
 
     internal fun selectApplication(applicationId: Long) {
+        check(status == TaskStatus.OPEN) { "Only open tasks can move to agreement" }
         selectedApplicationId = applicationId
+        status = TaskStatus.AGREEMENT
     }
 
     internal fun updateBudget(budget: TaskBudget) {
         budgetType = budget.type
         budgetAmount = budget.amount
+        pricingType = budget.pricingType
+        hourlyMin = budget.hourlyMin
+        hourlyMax = budget.hourlyMax
+    }
+
+    internal fun updateOptions(options: TaskOptionsRequest) {
+        estimatedDays = options.days()
+        category = options.category
+        experienceLevel = options.experienceLevel
     }
 
     internal fun publish() {
         if (status != TaskStatus.DRAFT) {
             throw TaskPublicationException("Only drafts can be published")
         }
-        if (title.isNullOrBlank() || description.isNullOrBlank()) {
-            throw TaskPublicationException("A title and description are required")
+        validatePublication()
+        status = TaskStatus.OPEN
+        publishedAt = Instant.now()
+        publicationVersion = 1
+    }
+
+    internal fun recordPublicationEdit() {
+        validatePublication()
+        publicationVersion += 1
+    }
+
+    private fun validatePublication() {
+        if ((title?.length ?: 0) !in 8..120) {
+            throw TaskPublicationException("Укажите название от 8 до 120 символов.")
+        }
+        if ((description?.length ?: 0) !in 40..20_000) {
+            throw TaskPublicationException("Добавьте описание от 40 до 20 000 символов.")
         }
         if (budgetType == TaskBudgetType.UNSPECIFIED) {
-            throw TaskPublicationException("A task budget is required")
+            throw TaskPublicationException("Укажите бюджет, диапазон ставки или выберите «Обсуждается».")
         }
-        status = TaskStatus.PUBLISHED
     }
 }

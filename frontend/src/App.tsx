@@ -4,6 +4,7 @@ import { AccountEmailConfirmPage, AccountEmailRequestPage } from './features/acc
 import { AccountForm } from './features/account/AccountForm'
 import { getCurrentAccount, roleNames, signOut, type Account } from './features/account/accountApi'
 import { ProfilePage } from './features/profile/ProfilePage'
+import { PublicProfilePage } from './features/profile/PublicProfilePage'
 import { DraftEditor, EditDraftPage } from './features/tasks/DraftEditor'
 import { TaskDetailsPage } from './features/tasks/TaskDetailsPage'
 import { TaskListPage } from './features/tasks/TaskListPage'
@@ -101,7 +102,8 @@ export default function App() {
         {isCustomer && <Route path="/tasks/mine" element={<TaskListPage key="mine" mine />} />}
         {isCustomer && <Route path="/tasks/new" element={<DraftEditor />} />}
         {isCustomer && <Route path="/tasks/:id/edit" element={<EditDraftPage />} />}
-        {isFreelancer && <Route path="/profile" element={<ProfilePage />} />}
+        {isFreelancer && <Route path="/profile" element={<ProfilePage userId={account.id} />} />}
+        <Route path="/freelancers/:id" element={<PublicProfilePage />} />
         <Route path="*" element={<Navigate to="/tasks" replace />} />
       </Routes>
     </>

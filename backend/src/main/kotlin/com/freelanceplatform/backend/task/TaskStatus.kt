@@ -2,5 +2,10 @@ package com.freelanceplatform.backend.task
 
 enum class TaskStatus {
     DRAFT,
-    PUBLISHED,
+    OPEN,
+    AGREEMENT,
+    IN_PROGRESS,
+    REVIEW,
+    COMPLETED,
+    CANCELLED,
 }

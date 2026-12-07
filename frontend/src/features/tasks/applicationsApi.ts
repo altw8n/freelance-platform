@@ -1,10 +1,11 @@
 import { jsonBody, request, writeRequest } from '../../api'
-import type { Task } from './tasksApi'
+import type { PricingType, Task } from './tasksApi'
 import type { ProfileResponse } from '../profile/profileApi'
 
 export type TaskDetails = {
   task: Task
   isOwner: boolean
+  canEdit: boolean
   applicationState: 'AVAILABLE' | 'PROFILE_REQUIRED' | 'SENT' | 'SELECTED' | 'NOT_SELECTED' | 'CLOSED' | null
 }
 
@@ -12,10 +13,12 @@ export type ApplicationInput = {
   price: number
   durationDays: number
   terms: string
+  pricingType: PricingType
 }
 
 export type TaskApplication = ApplicationInput & {
   id: number
+  freelancerId: number
   profile: ProfileResponse
   selected: boolean
 }
@@ -30,7 +33,7 @@ export async function listApplications(id: string, signal: AbortSignal): Promise
   return response.json() as Promise<TaskApplication[]>
 }
 
-export async function sendApplication(id: string, input: ApplicationInput): Promise<void> {
+export async function sendApplication(id: string, input: ApplicationInput & { expectedTaskVersion: number }): Promise<void> {
   await writeRequest(`/api/tasks/${id}/applications`, {
     method: 'POST',
     ...jsonBody(input),
