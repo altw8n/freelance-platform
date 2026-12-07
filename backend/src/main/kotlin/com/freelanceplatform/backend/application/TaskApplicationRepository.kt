@@ -58,9 +58,10 @@ class TaskApplicationRepository(
             .optional()
             .getOrNull()
 
-    fun withdraw(applicationId: Long) {
-        jdbc.sql("UPDATE task_applications SET closure_reason = 'WITHDRAWN' WHERE id = :id AND closure_reason IS NULL")
+    internal fun close(applicationId: Long, reason: ApplicationClosureReason) {
+        jdbc.sql("UPDATE task_applications SET closure_reason = :reason WHERE id = :id AND closure_reason IS NULL")
             .param("id", applicationId)
+            .param("reason", reason.name)
             .update()
     }
 

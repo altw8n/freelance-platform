@@ -197,6 +197,8 @@ function TaskItem({ task, grouped }: { task: Task; grouped: boolean }) {
       </Heading>
       {budget && <p className="task-budget">{budget}</p>}
       {grouped && task.status === 'AGREEMENT' && <p className="field-note">Исполнитель выбран. Следующий шаг — согласовать условия.</p>}
+      {grouped && ['AGREEMENT', 'IN_PROGRESS', 'REVIEW', 'COMPLETED'].includes(task.status) &&
+        <Link to={`/tasks/${task.id}/terms`}>Условия заказа</Link>}
       {!isDraft && (
         <p className="field-note">
           {[

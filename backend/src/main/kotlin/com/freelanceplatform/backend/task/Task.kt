@@ -86,6 +86,17 @@ class Task(
         status = TaskStatus.AGREEMENT
     }
 
+    internal fun startWork() {
+        check(status == TaskStatus.AGREEMENT && selectedApplicationId != null)
+        status = TaskStatus.IN_PROGRESS
+    }
+
+    internal fun reopenAfterRefusal() {
+        check(status == TaskStatus.AGREEMENT && selectedApplicationId != null)
+        selectedApplicationId = null
+        status = TaskStatus.OPEN
+    }
+
     internal fun updateBudget(budget: TaskBudget) {
         budgetType = budget.type
         budgetAmount = budget.amount

@@ -8,6 +8,7 @@ import { ProfilePage } from './features/profile/ProfilePage'
 import { PublicProfilePage } from './features/profile/PublicProfilePage'
 import { ConversationListPage } from './features/messages/ConversationListPage'
 import { ConversationPage } from './features/messages/ConversationPage'
+import { AgreementPage } from './features/agreements/AgreementPage'
 import { DraftEditor, EditDraftPage } from './features/tasks/DraftEditor'
 import { MyApplicationsPage } from './features/tasks/MyApplicationsPage'
 import { TaskDetailsPage } from './features/tasks/TaskDetailsPage'
@@ -110,6 +111,7 @@ export default function App() {
       <Routes>
         <Route path="/tasks" element={<TaskListPage key="feed" mine={false} />} />
         <Route path="/tasks/:id" element={<TaskDetailsPage freelancerId={isFreelancer ? account.id : undefined} />} />
+        <Route path="/tasks/:id/terms" element={<AgreementPage />} />
         {isCustomer && <Route path="/tasks/mine" element={<TaskListPage key="mine" mine />} />}
         {isCustomer && <Route path="/tasks/new" element={<DraftEditor />} />}
         {isCustomer && <Route path="/tasks/:id/edit" element={<EditDraftPage />} />}

@@ -1,5 +1,6 @@
 package com.freelanceplatform.backend.application
 
+import com.freelanceplatform.backend.agreement.AgreementRepository
 import com.freelanceplatform.backend.message.ConversationRepository
 import com.freelanceplatform.backend.profile.FreelancerProfileRepository
 import com.freelanceplatform.backend.task.Task
@@ -17,6 +18,7 @@ class TaskApplicationService(
     private val profiles: FreelancerProfileRepository,
     private val applications: TaskApplicationRepository,
     private val conversations: ConversationRepository,
+    private val agreements: AgreementRepository,
 ) {
     @Transactional(readOnly = true)
     fun stateForFreelancer(task: Task, freelancerId: Long): TaskApplicationState {
@@ -92,7 +94,7 @@ class TaskApplicationService(
         if (!canWithdrawApplication(state, task.status)) {
             throw ResponseStatusException(HttpStatus.CONFLICT, "Этот отклик уже нельзя отозвать.")
         }
-        applications.withdraw(own.id)
+        applications.close(own.id, ApplicationClosureReason.WITHDRAWN)
     }
 
     @Transactional
@@ -116,5 +118,6 @@ class TaskApplicationService(
         }
         task.selectApplication(applicationId)
         conversations.open(applicationId)
+        agreements.open(taskId, applicationId)
     }
 }

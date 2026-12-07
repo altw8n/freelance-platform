@@ -3,6 +3,8 @@ package com.freelanceplatform.backend.application
 import com.freelanceplatform.backend.account.User
 import com.freelanceplatform.backend.account.UserRepository
 import com.freelanceplatform.backend.account.UserRole
+import com.freelanceplatform.backend.agreement.AgreementService
+import com.freelanceplatform.backend.agreement.ProposeTermsRequest
 import com.freelanceplatform.backend.task.PricingType
 import com.freelanceplatform.backend.task.TaskBudget
 import com.freelanceplatform.backend.task.TaskBudgetType
@@ -28,6 +30,7 @@ class TaskApplicationIntegrationTest @Autowired constructor(
     private val users: UserRepository,
     private val tasks: TaskService,
     private val applications: TaskApplicationService,
+    private val agreements: AgreementService,
     private val database: JdbcTemplate,
     private val entityManager: EntityManager,
 ) {
@@ -75,6 +78,62 @@ class TaskApplicationIntegrationTest @Autowired constructor(
         assertEquals(TaskApplicationState.SELECTED, order.state)
         assertFalse(order.canWithdraw)
         assertEquals(emptyList(), applications.listMine(freelancer, selectedOnly = true))
+    }
+
+    @Test
+    fun `only two confirmations of the same version start work and later amendments preserve the start`() {
+        val owner = user(UserRole.CUSTOMER)
+        val freelancer = freelancer()
+        val taskId = checkNotNull(tasks.createDraft(
+            owner, "Бот для записи клиентов", "Нужен бот, который записывает клиентов и напоминает им о встрече.",
+            TaskBudget(TaskBudgetType.OPEN_TO_OFFERS),
+        ).id)
+        tasks.publishTask(taskId, owner)
+        applications.create(taskId, freelancer, CreateTaskApplicationRequest(
+            price = 1200.toBigDecimal(),
+            terms = "Реализую сценарий записи, форму и проверку ограничений с тестами.",
+            pricingType = PricingType.HOURLY,
+        ))
+        applications.select(taskId, applications.listMine(freelancer, selectedOnly = false).single().id, owner)
+        val attempt = agreements.list(taskId, owner).attempts.single().id
+        val initial = agreements.detail(taskId, attempt, owner).versions.first()
+        assertNull(initial.terms.acceptanceCriteria)
+        assertNull(initial.customerAcceptedAt)
+        val proposal = ProposeTermsRequest(
+            expectedVersionId = initial.id,
+            scope = "Бот сохраняет заявки и отправляет подтверждение.",
+            pricingType = PricingType.HOURLY,
+            price = 1200.toBigDecimal(),
+            durationDays = 7.toBigDecimal(),
+            acceptanceCriteria = "После выбора слота клиент получает сообщение с датой.",
+        )
+        agreements.propose(taskId, attempt, owner, proposal)
+        val second = agreements.detail(taskId, attempt, owner).versions.first()
+        agreements.accept(taskId, attempt, second.id, owner)
+        agreements.propose(taskId, attempt, freelancer, proposal.copy(expectedVersionId = second.id))
+        val third = agreements.detail(taskId, attempt, owner).versions.first()
+        agreements.accept(taskId, attempt, third.id, freelancer)
+        assertNull(agreements.detail(taskId, attempt, owner).startedAt)
+        assertEquals(HttpStatus.CONFLICT, assertFailsWith<ResponseStatusException> {
+            agreements.accept(taskId, attempt, second.id, freelancer)
+        }.statusCode)
+        agreements.accept(taskId, attempt, third.id, owner)
+        val started = agreements.detail(taskId, attempt, owner)
+        assertEquals(TaskStatus.IN_PROGRESS, started.taskStatus)
+        assertEquals(third.id, started.acceptedVersionId)
+
+        agreements.propose(taskId, attempt, owner, proposal.copy(
+            expectedVersionId = third.id, durationDays = 12.toBigDecimal(),
+        ))
+        val pending = agreements.detail(taskId, attempt, owner)
+        assertEquals(started.dueAt, pending.dueAt)
+        val amendment = pending.versions.first()
+        agreements.accept(taskId, attempt, amendment.id, owner)
+        agreements.accept(taskId, attempt, amendment.id, freelancer)
+        val changed = agreements.detail(taskId, attempt, owner)
+        assertEquals(started.startedAt, changed.startedAt)
+        assertEquals(started.dueAt?.plusSeconds(5 * 86_400), changed.dueAt)
+        assertEquals(amendment.id, changed.acceptedVersionId)
     }
 
     private fun user(role: UserRole): Long =

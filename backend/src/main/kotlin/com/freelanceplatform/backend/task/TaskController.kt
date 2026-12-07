@@ -2,6 +2,7 @@ package com.freelanceplatform.backend.task
 
 import com.freelanceplatform.backend.account.UserRepository
 import com.freelanceplatform.backend.account.UserRole
+import com.freelanceplatform.backend.agreement.AgreementRepository
 import com.freelanceplatform.backend.application.TaskApplicationService
 import com.freelanceplatform.backend.message.ConversationRepository
 import java.security.Principal
@@ -26,6 +27,7 @@ class TaskController(
     private val userRepository: UserRepository,
     private val applicationService: TaskApplicationService,
     private val conversations: ConversationRepository,
+    private val agreements: AgreementRepository,
 ) {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
@@ -87,6 +89,7 @@ class TaskController(
             },
             canEdit = task.customerId == userId && taskService.canEdit(task),
             conversationId = conversations.findForTask(taskId, userId),
+            hasAgreement = agreements.isParticipant(taskId, userId),
         )
     }
 

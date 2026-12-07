@@ -7,6 +7,7 @@ export type TaskDetails = {
   isOwner: boolean
   canEdit: boolean
   conversationId: number | null
+  hasAgreement: boolean
   applicationState: 'AVAILABLE' | 'PROFILE_REQUIRED' | ApplicationState | null
 }
 

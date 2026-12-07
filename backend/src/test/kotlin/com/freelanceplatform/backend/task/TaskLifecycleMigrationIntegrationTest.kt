@@ -101,6 +101,23 @@ class TaskLifecycleMigrationIntegrationTest @Autowired constructor(
                 database.queryForList("SELECT application_id FROM $schema.conversations", Long::class.javaObjectType),
             )
             assertEquals(0L, database.queryForObject("SELECT count(*) FROM $schema.messages", Long::class.javaObjectType))
+            Flyway.configure().dataSource(dataSource).schemas(schema).target("14").load().migrate()
+            val agreement = database.queryForMap(
+                """
+                SELECT ag.application_id, ag.started_at, ag.accepted_version_id,
+                    v.version_number, v.scope, v.price, v.duration_days, v.acceptance_criteria
+                FROM $schema.agreement_attempts ag JOIN $schema.terms_versions v ON v.attempt_id = ag.id
+                """.trimIndent(),
+            )
+            assertEquals(21L, agreement["application_id"])
+            assertEquals(1, agreement["version_number"])
+            assertEquals("Исходное описание", agreement["scope"])
+            assertEquals(28000, agreement["price"])
+            assertEquals(7, agreement["duration_days"])
+            assertEquals(null, agreement["acceptance_criteria"])
+            assertEquals(null, agreement["started_at"])
+            assertEquals(null, agreement["accepted_version_id"])
+            assertEquals(0L, database.queryForObject("SELECT count(*) FROM $schema.terms_acceptances", Long::class.javaObjectType))
         } finally {
             database.execute("DROP SCHEMA IF EXISTS $schema CASCADE")
         }
