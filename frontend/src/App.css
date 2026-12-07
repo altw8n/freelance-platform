@@ -298,6 +298,153 @@
 @media (max-width: 42rem) {
   .header-layout { padding-top: 0.85rem; gap: 0.25rem 1rem; }
   .header-layout > .wordmark { flex-basis: 100%; }
+  .header-layout nav a { padding-block: 0.6rem; }
   .session-controls { margin-left: 0; }
   .workspace { padding-block: 1.5rem; }
+}
+
+.application-sort {
+  max-width: 20rem;
+}
+
+.application-group {
+  display: grid;
+  gap: 0.75rem;
+  margin-block-start: 1rem;
+}
+
+.application-group > h3 {
+  margin: 0;
+}
+
+.application-text {
+  min-width: 0;
+}
+
+.application-text summary {
+  cursor: pointer;
+  width: fit-content;
+}
+
+.conversation-list, .message-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.conversation-list {
+  border-block-start: 1px solid var(--line);
+}
+
+.conversation-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 0.3rem 1rem;
+  padding: 1rem 0.75rem;
+  border-block-end: 1px solid var(--line);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.conversation-row:hover {
+  background: var(--tint);
+}
+
+.conversation-row:hover strong {
+  text-decoration: underline;
+}
+
+.conversation-row > span, .conversation-row > p {
+  grid-column: 1 / -1;
+}
+
+.conversation-row > span, .conversation-row > strong {
+  overflow-wrap: anywhere;
+}
+
+.conversation-row > p {
+  overflow: hidden;
+  margin: 0;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.conversation-row time, .conversation-row p, .message-meta {
+  color: var(--secondary-text);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.conversation-heading {
+  margin-block: 0.75rem 1rem;
+}
+
+.conversation-heading h1 {
+  margin-block-end: 0.25rem;
+  overflow-wrap: anywhere;
+}
+
+.conversation-transcript {
+  height: clamp(16rem, 53dvh, 36rem);
+  overflow-y: auto;
+  overflow-anchor: none;
+  padding: clamp(0.65rem, 3vw, 1.25rem);
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+}
+
+.conversation-older {
+  display: block;
+  margin: 0 auto 1rem;
+}
+
+.message-list {
+  display: grid;
+  gap: 0.65rem;
+}
+
+.message {
+  width: fit-content;
+  max-width: 90%;
+  padding: 0.6rem 0.85rem;
+  border-radius: 0.75rem;
+  background: var(--tint);
+}
+
+.message-own {
+  justify-self: end;
+  background: var(--selection);
+}
+
+.message-meta {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 0.85rem;
+}
+
+.message p {
+  margin: 0.25rem 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.conversation-compose {
+  margin-block-start: 1rem;
+}
+
+.conversation-compose textarea {
+  min-height: 5rem;
+}
+
+@media (max-width: 420px) {
+  .conversation-transcript {
+    height: clamp(14rem, 38dvh, 23rem);
+  }
+  .conversation-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .message {
+    max-width: 96%;
+  }
 }

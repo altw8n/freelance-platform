@@ -17,12 +17,12 @@ import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.server.ResponseStatusException
 
 @RestController
-@RequestMapping("/api/tasks/{taskId}/applications")
+@RequestMapping("/api")
 class TaskApplicationController(
     private val service: TaskApplicationService,
     private val users: UserRepository,
 ) {
-    @PostMapping
+    @PostMapping("/tasks/{taskId}/applications")
     @ResponseStatus(HttpStatus.CREATED)
     fun create(
         @PathVariable("taskId") taskId: Long,
@@ -32,14 +32,14 @@ class TaskApplicationController(
         service.create(taskId, currentUserId(principal), request)
     }
 
-    @GetMapping
+    @GetMapping("/tasks/{taskId}/applications")
     fun list(
         @PathVariable("taskId") taskId: Long,
         principal: Principal,
     ): List<TaskApplicationResponse> =
         service.listForCustomer(taskId, currentUserId(principal))
 
-    @PutMapping("/{applicationId}/selection")
+    @PutMapping("/tasks/{taskId}/applications/{applicationId}/selection")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun select(
         @PathVariable("taskId") taskId: Long,
@@ -48,6 +48,24 @@ class TaskApplicationController(
     ) {
         service.select(taskId, applicationId, currentUserId(principal))
     }
+
+    @PutMapping("/tasks/{taskId}/applications/{applicationId}/withdrawal")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun withdraw(
+        @PathVariable taskId: Long,
+        @PathVariable applicationId: Long,
+        principal: Principal,
+    ) {
+        service.withdraw(taskId, applicationId, currentUserId(principal))
+    }
+
+    @GetMapping("/applications/mine")
+    fun mine(principal: Principal): List<MyTaskApplicationResponse> =
+        service.listMine(currentUserId(principal), selectedOnly = false)
+
+    @GetMapping("/orders/mine")
+    fun orders(principal: Principal): List<MyTaskApplicationResponse> =
+        service.listMine(currentUserId(principal), selectedOnly = true)
 
     @ExceptionHandler(ResponseStatusException::class)
     fun handleError(error: ResponseStatusException): ProblemDetail =

@@ -1,5 +1,6 @@
 package com.freelanceplatform.backend.application
 
+import com.freelanceplatform.backend.message.ConversationRepository
 import com.freelanceplatform.backend.profile.FreelancerProfileRepository
 import com.freelanceplatform.backend.task.Task
 import com.freelanceplatform.backend.task.TaskRepository
@@ -15,17 +16,14 @@ class TaskApplicationService(
     private val tasks: TaskRepository,
     private val profiles: FreelancerProfileRepository,
     private val applications: TaskApplicationRepository,
+    private val conversations: ConversationRepository,
 ) {
     @Transactional(readOnly = true)
     fun stateForFreelancer(task: Task, freelancerId: Long): TaskApplicationState {
-        val ownApplicationId = applications.findApplicationId(checkNotNull(task.id), freelancerId)
-        val selectedApplicationId = task.selectedApplicationId
+        val own = applications.findByFreelancer(checkNotNull(task.id), freelancerId)
         return when {
-            selectedApplicationId != null && selectedApplicationId == ownApplicationId -> TaskApplicationState.SELECTED
-            selectedApplicationId != null && ownApplicationId != null -> TaskApplicationState.NOT_SELECTED
-            selectedApplicationId != null -> TaskApplicationState.CLOSED
+            own != null -> own.state(task.status, task.selectedApplicationId)
             task.status != TaskStatus.OPEN -> TaskApplicationState.CLOSED
-            ownApplicationId != null -> TaskApplicationState.SENT
             !profiles.isReadyForApplications(freelancerId) -> TaskApplicationState.PROFILE_REQUIRED
             else -> TaskApplicationState.AVAILABLE
         }
@@ -37,6 +35,10 @@ class TaskApplicationService(
         freelancerId: Long,
         request: CreateTaskApplicationRequest,
     ) {
+        val terms = request.terms.trim()
+        if (terms.codePointCount(0, terms.length) !in 40..10_000) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Предложение должно содержать от 40 до 10 000 символов.")
+        }
         val task = tasks.findLockedById(taskId)?.takeUnless { it.status == TaskStatus.DRAFT }
             ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "Задача недоступна")
         if (task.selectedApplicationId != null) {
@@ -57,7 +59,7 @@ class TaskApplicationService(
             )
         }
 
-        if (!applications.insert(taskId, freelancerId, request)) {
+        if (!applications.insert(taskId, freelancerId, request.copy(terms = terms))) {
             throw ResponseStatusException(
                 HttpStatus.CONFLICT,
                 "Вы уже откликнулись на эту задачу",
@@ -72,17 +74,35 @@ class TaskApplicationService(
             throw ResponseStatusException(HttpStatus.NOT_FOUND, "Задача недоступна")
         }
 
-        return applications.findByTaskId(taskId).map { application ->
-            application.copy(selected = application.id == task.selectedApplicationId)
+        return applications.findByTaskId(taskId, task.status, task.selectedApplicationId)
+    }
+
+    @Transactional(readOnly = true)
+    fun listMine(freelancerId: Long, selectedOnly: Boolean): List<MyTaskApplicationResponse> =
+        applications.findMine(freelancerId, selectedOnly)
+
+    @Transactional
+    fun withdraw(taskId: Long, applicationId: Long, freelancerId: Long) {
+        val task = tasks.findLockedById(taskId)
+            ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "Отклик недоступен")
+        val own = applications.findByFreelancer(taskId, freelancerId)?.takeIf { it.id == applicationId }
+            ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "Отклик недоступен")
+        val state = own.state(task.status, task.selectedApplicationId)
+        if (state == TaskApplicationState.WITHDRAWN) return
+        if (!canWithdrawApplication(state, task.status)) {
+            throw ResponseStatusException(HttpStatus.CONFLICT, "Этот отклик уже нельзя отозвать.")
         }
+        applications.withdraw(own.id)
     }
 
     @Transactional
     fun select(taskId: Long, applicationId: Long, customerId: Long) {
         val task = tasks.findByIdAndCustomerId(taskId, customerId)
-        if (task == null || task.status == TaskStatus.DRAFT || !applications.belongsToTask(taskId, applicationId)) {
+        if (task == null || task.status == TaskStatus.DRAFT) {
             throw ResponseStatusException(HttpStatus.NOT_FOUND, "Отклик недоступен")
         }
+        val application = applications.findById(taskId, applicationId)
+            ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "Отклик недоступен")
         val currentSelection = task.selectedApplicationId
         if (currentSelection == applicationId) return
         if (currentSelection != null) {
@@ -91,6 +111,10 @@ class TaskApplicationService(
         if (task.status != TaskStatus.OPEN) {
             throw ResponseStatusException(HttpStatus.CONFLICT, "Задача закрыта для выбора исполнителя")
         }
+        if (application.closureReason != null) {
+            throw ResponseStatusException(HttpStatus.CONFLICT, "Этот отклик больше недоступен для выбора.")
+        }
         task.selectApplication(applicationId)
+        conversations.open(applicationId)
     }
 }

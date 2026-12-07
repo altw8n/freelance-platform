@@ -22,6 +22,7 @@ data class TaskDetailsResponse(
     val isOwner: Boolean,
     val applicationState: TaskApplicationState?,
     val canEdit: Boolean,
+    val conversationId: Long?,
 )
 
 internal fun Task.toResponse(applicationCount: Long = 0): TaskResponse =

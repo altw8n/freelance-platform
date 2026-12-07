@@ -3,6 +3,7 @@ package com.freelanceplatform.backend.task
 import com.freelanceplatform.backend.account.UserRepository
 import com.freelanceplatform.backend.account.UserRole
 import com.freelanceplatform.backend.application.TaskApplicationService
+import com.freelanceplatform.backend.message.ConversationRepository
 import java.security.Principal
 import org.springframework.http.HttpStatus
 import org.springframework.http.ProblemDetail
@@ -24,6 +25,7 @@ class TaskController(
     private val taskService: TaskService,
     private val userRepository: UserRepository,
     private val applicationService: TaskApplicationService,
+    private val conversations: ConversationRepository,
 ) {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
@@ -84,6 +86,7 @@ class TaskController(
                 null
             },
             canEdit = task.customerId == userId && taskService.canEdit(task),
+            conversationId = conversations.findForTask(taskId, userId),
         )
     }
 

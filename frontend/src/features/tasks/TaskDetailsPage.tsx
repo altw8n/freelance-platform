@@ -1,34 +1,34 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link, useNavigate, useParams } from 'react-router'
 import { ApiError } from '../../api'
+import { messageError, openConversation } from '../messages/messagesApi'
 import {
-  getTaskDetails, listApplications, selectApplication, sendApplication,
+  applicationErrorMessage, applicationStateLabel, getTaskDetails, listApplications,
+  proposalDate, proposalDuration, proposalPrice, selectApplication, sendApplication,
   type TaskApplication, type TaskDetails,
 } from './applicationsApi'
-import { budgetLabel, categoryLabels, experienceLabels, formatRubles, pricingLabels, taskStatusLabel, type PricingType } from './tasksApi'
+import { budgetLabel, categoryLabels, experienceLabels, pricingLabels, taskStatusLabel, type PricingType } from './tasksApi'
 
 const maxInteger = 2_147_483_647
 const applicationStatus: Partial<Record<NonNullable<TaskDetails['applicationState']>, string>> = {
   SENT: 'Вы уже откликнулись на эту задачу.',
   SELECTED: 'Заказчик выбрал вас для этой задачи.',
   NOT_SELECTED: 'Заказчик выбрал другого исполнителя.',
-  CLOSED: 'Заказчик уже выбрал исполнителя. Приём откликов завершён.',
+  WITHDRAWN: 'Вы отозвали отклик. Повторно откликнуться на эту задачу нельзя.',
+  DECLINED: 'Заказчик отклонил ваш отклик.',
+  CLOSED: 'Приём откликов завершён.',
 }
 
-export function TaskDetailsPage() {
+export function TaskDetailsPage({ freelancerId }: { freelancerId?: number }) {
   const { id } = useParams()
-  return id ? <TaskDetailsContent key={id} id={id} /> : null
+  return id ? <TaskDetailsContent key={id} id={id} freelancerId={freelancerId} /> : null
 }
 
-function TaskDetailsContent({ id }: { id: string }) {
+function TaskDetailsContent({ id, freelancerId }: { id: string; freelancerId?: number }) {
   const [details, setDetails] = useState<TaskDetails>()
   const [error, setError] = useState('')
   const [attempt, setAttempt] = useState(0)
-  const markAgreement = useCallback(() => {
-    setDetails((current) => current && current.task.status === 'OPEN'
-      ? { ...current, task: { ...current.task, status: 'AGREEMENT' } }
-      : current)
-  }, [])
+  const refresh = useCallback(() => setAttempt((current) => current + 1), [])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -68,31 +68,39 @@ function TaskDetailsContent({ id }: { id: string }) {
       {task.experienceLevel && <p className="field-note">Уровень: {experienceLabels[task.experienceLevel]}</p>}
       {task.estimatedDays && <p className="field-note">Предполагаемый срок: {task.estimatedDays} дн.</p>}
       {task.description && <p className="task-description">{task.description}</p>}
+      {details.conversationId !== null && <p><Link to={`/messages/${details.conversationId}`}>Открыть диалог</Link></p>}
       {statusMessage && <p className="notice" role="status">{statusMessage}</p>}
+      {applicationState === 'SELECTED' && <p><Link to="/orders/mine">Мои заказы</Link></p>}
+      {applicationState === 'SENT' && <p><Link to="/applications/mine">Мои отклики</Link></p>}
+      {task.status === 'AGREEMENT' && (isOwner || applicationState === 'SELECTED') && (
+        <p className="notice">Следующий шаг — согласовать объём работ, цену, срок и критерии приёмки.</p>
+      )}
       {applicationState === 'PROFILE_REQUIRED' && (
         <p className="notice">
           Чтобы откликнуться, <Link to={`/profile?task=${id}`}>заполните профиль</Link>. Укажите имя и фамилию,
           добавьте хотя бы один навык и один проект.
         </p>
       )}
-      {applicationState === 'AVAILABLE' && (
+      {applicationState === 'AVAILABLE' && freelancerId !== undefined && (
         <ApplicationForm id={id} initialPricing={task.budget.pricingType} version={task.publicationVersion}
-          onConflict={() => setAttempt((current) => current + 1)} />
+          freelancerId={freelancerId} onConflict={refresh} />
       )}
-      {isOwner && <ApplicationsList id={id} onSelection={markAgreement} />}
+      {isOwner && <ApplicationsList id={id} open={task.status === 'OPEN'} onSelection={refresh} />}
     </main>
   )
 }
 
-function ApplicationForm({ id, initialPricing, version, onConflict }: {
+function ApplicationForm({ id, initialPricing, version, freelancerId, onConflict }: {
   id: string
   initialPricing: PricingType
   version: number
+  freelancerId: number
   onConflict: () => void
 }) {
   const [pending, setPending] = useState(false)
   const [sent, setSent] = useState(false)
   const [error, setError] = useState('')
+  const [termsError, setTermsError] = useState('')
   const [pricingType, setPricingType] = useState(initialPricing)
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -101,8 +109,10 @@ function ApplicationForm({ id, initialPricing, version, onConflict }: {
 
     const data = new FormData(event.currentTarget)
     const terms = String(data.get('terms') ?? '').trim()
-    if (!terms) {
-      setError('Опишите условия выполнения.')
+    const length = Array.from(terms).length
+    if (length < 40 || length > 10_000) {
+      setTermsError('Напишите предложение от 40 до 10 000 символов.')
+      event.currentTarget.querySelector('textarea')?.focus()
       return
     }
 
@@ -111,26 +121,33 @@ function ApplicationForm({ id, initialPricing, version, onConflict }: {
     try {
       await sendApplication(id, {
         price: Number(data.get('price')),
-        durationDays: Number(data.get('durationDays')),
+        durationDays: data.get('durationDays') ? Number(data.get('durationDays')) : null,
         terms,
         pricingType,
         expectedTaskVersion: version,
       })
       setSent(true)
     } catch (failure) {
-      setError(applicationErrorMessage(failure))
+      setError(applicationErrorMessage(failure, 'Не удалось отправить отклик. Попробуйте ещё раз.'))
       if (failure instanceof ApiError && failure.status === 409) onConflict()
     } finally {
       setPending(false)
     }
   }
 
-  if (sent) return <p className="notice" role="status">Отклик отправлен.</p>
+  if (sent) return <p className="notice" role="status">Отклик отправлен. <Link to="/applications/mine">Мои отклики</Link></p>
 
   return (
     <section className="task-details-section">
       <h2>Откликнуться</h2>
+      <p><Link to={`/freelancers/${freelancerId}?task=${id}`}>Как заказчик увидит мой профиль</Link></p>
       <form className="field-layout editor-form" onSubmit={(event) => void submit(event)} aria-busy={pending}>
+        <label htmlFor="application-terms">Предложение</label>
+        <p id="application-terms-hint" className="field-note">Опишите подход, подходящие работы и готовность взяться за задачу.</p>
+        <textarea id="application-terms" name="terms" rows={5} required disabled={pending}
+          aria-invalid={Boolean(termsError)} aria-describedby={termsError ? 'application-terms-hint application-terms-error' : 'application-terms-hint'}
+          onChange={() => setTermsError('')} />
+        {termsError && <p className="error-message" id="application-terms-error" role="alert">{termsError}</p>}
         <label htmlFor="application-pricing">Тип цены</label>
         <select id="application-pricing" value={pricingType} disabled={pending}
           onChange={(event) => setPricingType(event.target.value as PricingType)}>
@@ -139,12 +156,9 @@ function ApplicationForm({ id, initialPricing, version, onConflict }: {
         <label htmlFor="application-price">{pricingType === 'HOURLY' ? 'Ваша ставка, ₽/час' : 'Ваша цена, ₽ за работу'}</label>
         <input id="application-price" name="price" type="number" min={1} max={maxInteger}
           step={1} required disabled={pending} />
-        <label htmlFor="application-duration">Срок, календарных дней</label>
-        <input id="application-duration" name="durationDays" type="number" min={1} max={maxInteger}
-          step={1} required disabled={pending} />
-        <label htmlFor="application-terms">Условия выполнения</label>
-        <textarea id="application-terms" name="terms" rows={5} maxLength={2000}
-          required disabled={pending} />
+        <label htmlFor="application-duration">Срок в днях (необязательно)</label>
+        <input id="application-duration" name="durationDays" type="number" min={1} max={3650}
+          step={1} disabled={pending} />
         {error && <p className="error-message" role="alert">{error}</p>}
         <div className="form-actions">
           <button type="submit" disabled={pending}>
@@ -156,24 +170,17 @@ function ApplicationForm({ id, initialPricing, version, onConflict }: {
   )
 }
 
-function applicationErrorMessage(error: unknown): string {
-  if (error instanceof ApiError) {
-    if (error.status === 401) return 'Сессия закончилась. Войдите в аккаунт снова.'
-    if (error.status === 403) return 'Не удалось подтвердить отправку. Войдите снова и повторите попытку.'
-    if (error.status === 404) return 'Задача недоступна.'
-    if (error.status === 409 && error.detail) return error.detail
-    if (error.status === 400) return 'Проверьте цену, срок и условия выполнения.'
-  }
-  return 'Не удалось отправить отклик. Попробуйте ещё раз.'
-}
-
-function ApplicationsList({ id, onSelection }: { id: string; onSelection: () => void }) {
+function ApplicationsList({ id, open, onSelection }: { id: string; open: boolean; onSelection: () => void }) {
+  const navigate = useNavigate()
   const [applications, setApplications] = useState<TaskApplication[]>()
   const [error, setError] = useState(false)
   const [attempt, setAttempt] = useState(0)
   const [confirmingId, setConfirmingId] = useState<number>()
   const [selecting, setSelecting] = useState(false)
   const [selectionError, setSelectionError] = useState('')
+  const [discussing, setDiscussing] = useState<number>()
+  const [discussionError, setDiscussionError] = useState<{ id: number; text: string }>()
+  const [sort, setSort] = useState<'date' | 'price' | 'duration'>('date')
   const hasSelection = applications?.some((application) => application.selected)
 
   useEffect(() => {
@@ -181,13 +188,12 @@ function ApplicationsList({ id, onSelection }: { id: string; onSelection: () => 
     listApplications(id, controller.signal).then((value) => {
       if (!controller.signal.aborted) {
         setApplications(value)
-        if (value.some((application) => application.selected)) onSelection()
       }
     }).catch(() => {
       if (!controller.signal.aborted) setError(true)
     })
     return () => controller.abort()
-  }, [id, attempt, onSelection])
+  }, [id, attempt])
 
   async function confirmSelection(applicationId: number) {
     if (selecting) return
@@ -195,17 +201,16 @@ function ApplicationsList({ id, onSelection }: { id: string; onSelection: () => 
     setSelectionError('')
     try {
       await selectApplication(id, applicationId)
-      setApplications((current) => current?.map((application) => ({
-        ...application,
-        selected: application.id === applicationId,
-      })))
       setConfirmingId(undefined)
+      setApplications(undefined)
+      setAttempt((current) => current + 1)
       onSelection()
     } catch (failure) {
       if (failure instanceof ApiError && failure.status === 409) {
         setConfirmingId(undefined)
-        setSelectionError('Исполнитель уже выбран. Обновляем отклики.')
+        setSelectionError(applicationErrorMessage(failure, 'Отклики изменились. Список обновлён.'))
         setAttempt((current) => current + 1)
+        onSelection()
       } else {
         setSelectionError('Не удалось выбрать исполнителя. Попробуйте ещё раз.')
       }
@@ -213,6 +218,34 @@ function ApplicationsList({ id, onSelection }: { id: string; onSelection: () => 
       setSelecting(false)
     }
   }
+
+  async function discuss(applicationId: number) {
+    if (discussing !== undefined) return
+    setDiscussing(applicationId)
+    setDiscussionError(undefined)
+    try {
+      const conversationId = await openConversation(id, applicationId)
+      void navigate(`/messages/${conversationId}`)
+    } catch (failure) {
+      setDiscussionError({ id: applicationId, text: messageError(failure, 'Не удалось открыть диалог. Попробуйте ещё раз.') })
+      if (failure instanceof ApiError && failure.status === 409) {
+        setAttempt((current) => current + 1)
+        onSelection()
+      }
+    } finally {
+      setDiscussing(undefined)
+    }
+  }
+
+  const groups = sort === 'price'
+    ? (['FIXED', 'HOURLY'] as const).map((type) => ({
+      title: pricingLabels[type],
+      items: (applications ?? []).filter((item) => item.pricingType === type).sort((a, b) => a.price - b.price),
+    }))
+    : [{ title: '', items: sort === 'duration'
+      ? [...(applications ?? [])].sort((a, b) => (a.durationDays ?? Infinity) - (b.durationDays ?? Infinity))
+      : applications ?? [] }]
+  const selected = applications?.find((application) => application.selected)
 
   return (
     <section className="task-details-section">
@@ -229,44 +262,78 @@ function ApplicationsList({ id, onSelection }: { id: string; onSelection: () => 
       {!error && !applications && <p role="status">Загружаем отклики…</p>}
       {applications?.length === 0 && <p className="empty-state">Откликов пока нет.</p>}
       {selectionError && <p className="error-message" role="alert">{selectionError}</p>}
-      {applications && applications.length > 0 && (
-        <ul className="task-list">
-          {applications.map(({ id: applicationId, freelancerId, price, pricingType, durationDays, terms, profile, selected }) => (
-            <li key={applicationId} className={selected ? 'task-item expanded' : 'task-item'}>
-              <h3>{[profile.lastName, profile.firstName, profile.middleName].filter(Boolean).join(' ')}</h3>
-              {selected && <p className="field-note" role="status">Исполнитель выбран</p>}
-              {profile.specialization && <p className="field-note">{profile.specialization}</p>}
-              {profile.skills?.length > 0 && <p className="field-note">{profile.skills.slice(0, 5).join(' · ')}</p>}
-              <p className="task-budget">{formatRubles(price)}{pricingType === 'HOURLY' ? '/час' : ' за работу'} · Срок: {durationDays} дн.</p>
-              <p className="task-description">{terms}</p>
-              <Link to={`/freelancers/${freelancerId}?task=${id}`}>Профиль исполнителя</Link>
-              {!hasSelection && confirmingId === undefined && (
-                <div className="form-actions">
-                  <button type="button" className="secondary" onClick={() => {
-                    setSelectionError('')
-                    setConfirmingId(applicationId)
-                  }}>Выбрать исполнителя</button>
-                </div>
-              )}
-              {confirmingId === applicationId && (
-                <div>
-                  <p className="field-note">После подтверждения приём откликов завершится.</p>
-                  <div className="form-actions">
-                    <button type="button" disabled={selecting} onClick={() => void confirmSelection(applicationId)}>
-                      {selecting ? 'Сохраняем…' : 'Подтвердить выбор'}
-                    </button>
-                    <button type="button" className="secondary" disabled={selecting}
-                      onClick={() => {
-                        setConfirmingId(undefined)
-                        setSelectionError('')
-                      }}>Отмена</button>
-                  </div>
-                </div>
-              )}
-            </li>
-          ))}
-        </ul>
+      {selected && (
+        <p className="notice" role="status">Выбран исполнитель{' '}
+          <Link to={`/freelancers/${selected.freelancerId}?task=${id}`}>
+            {selected.profile.firstName} {selected.profile.lastName}
+          </Link>
+        </p>
       )}
+      {applications && applications.length > 1 && (
+        <div className="field-layout application-sort">
+          <label htmlFor="application-sort">Сортировка откликов</label>
+          <select id="application-sort" value={sort} onChange={(event) => setSort(event.target.value as typeof sort)}>
+            <option value="date">Сначала новые</option>
+            <option value="price">По цене внутри типа</option>
+            <option value="duration">По сроку</option>
+          </select>
+        </div>
+      )}
+      {groups.filter(({ items }) => items.length > 0).map(({ title, items }) => (
+        <div key={title} className="application-group">
+          {title && <h3>{title}</h3>}
+          <ul className="task-list">
+            {items.map((application) => {
+              const { id: applicationId, freelancerId, profile, selected: isSelected, state } = application
+              return (
+                <li key={applicationId} className={isSelected ? 'task-item expanded' : 'task-item'}>
+                  <h3>{[profile.lastName, profile.firstName, profile.middleName].filter(Boolean).join(' ')}</h3>
+                  <p className="field-note">{applicationStateLabel[state]} · {proposalDate(application.createdAt)}</p>
+                  {profile.specialization && <p className="field-note">{profile.specialization}</p>}
+                  {profile.skills?.length > 0 && <p className="field-note">{profile.skills.slice(0, 5).join(' · ')}</p>}
+                  <p className="task-budget">{proposalPrice(application)} · {proposalDuration(application.durationDays)}</p>
+                  <p className="task-description">{application.terms}</p>
+                  <Link to={`/freelancers/${freelancerId}?task=${id}`}>Профиль исполнителя</Link>
+                  {discussionError?.id === applicationId && <p className="error-message" role="alert">{discussionError.text}</p>}
+                  {(application.conversationId !== null || (open && state === 'SENT')) && (
+                    <div className="form-actions">
+                      {application.conversationId !== null ? (
+                        <Link to={`/messages/${application.conversationId}`}>Открыть диалог</Link>
+                      ) : (
+                        <button type="button" className="secondary" disabled={discussing !== undefined}
+                          onClick={() => void discuss(applicationId)}>
+                          {discussing === applicationId ? 'Открываем…' : 'Обсудить'}
+                        </button>
+                      )}
+                      {open && state === 'SENT' && !hasSelection && confirmingId === undefined && (
+                        <button type="button" className="secondary" onClick={() => {
+                          setSelectionError('')
+                          setConfirmingId(applicationId)
+                        }}>Выбрать исполнителя</button>
+                      )}
+                    </div>
+                  )}
+                  {confirmingId === applicationId && (
+                    <div>
+                      <p className="field-note">Приём откликов завершится. Перед началом работы нужно согласовать условия с исполнителем.</p>
+                      <div className="form-actions">
+                        <button type="button" disabled={selecting} onClick={() => void confirmSelection(applicationId)}>
+                          {selecting ? 'Сохраняем…' : 'Подтвердить выбор'}
+                        </button>
+                        <button type="button" className="secondary" disabled={selecting}
+                          onClick={() => {
+                            setConfirmingId(undefined)
+                            setSelectionError('')
+                          }}>Отмена</button>
+                      </div>
+                    </div>
+                  )}
+                </li>
+              )
+            })}
+          </ul>
+        </div>
+      ))}
     </section>
   )
 }

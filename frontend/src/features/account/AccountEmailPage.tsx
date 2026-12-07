@@ -2,6 +2,7 @@ import { useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router'
 import { ApiError } from '../../api'
 import { confirmAccountLink, requestAccountLink, type AccountLinkPurpose } from './accountApi'
+import { signInReturn } from './signInReturn'
 
 export function AccountEmailRequestPage({ purpose }: { purpose: AccountLinkPurpose }) {
   const { state } = useLocation()
@@ -48,7 +49,7 @@ export function AccountEmailRequestPage({ purpose }: { purpose: AccountLinkPurpo
           {pending ? 'Отправляем запрос…' : isVerification ? 'Запросить письмо' : 'Отправить ссылку для сброса'}
         </button>
       </form>
-      <p className="account-switch"><a href="/login">Вернуться ко входу</a></p>
+      <p className="account-switch"><Link to="/login" state={{ returnTo: signInReturn(state?.returnTo) }}>Вернуться ко входу</Link></p>
     </EmailPanel>
   )
 }

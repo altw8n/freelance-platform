@@ -15,6 +15,9 @@ spring:
       "mail.smtp.writetimeout": 5000
 
 app:
+  messages:
+    rate-limit-count: ${MESSAGE_RATE_LIMIT_COUNT:30}
+    rate-limit-window-seconds: ${MESSAGE_RATE_LIMIT_WINDOW_SECONDS:60}
   accounts:
     email-verification-required: ${EMAIL_VERIFICATION_REQUIRED:false}
   mail:

@@ -3,16 +3,20 @@ import { Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from
 import { AccountEmailConfirmPage, AccountEmailRequestPage } from './features/account/AccountEmailPage'
 import { AccountForm } from './features/account/AccountForm'
 import { getCurrentAccount, roleNames, signOut, type Account } from './features/account/accountApi'
+import { signInReturn } from './features/account/signInReturn'
 import { ProfilePage } from './features/profile/ProfilePage'
 import { PublicProfilePage } from './features/profile/PublicProfilePage'
+import { ConversationListPage } from './features/messages/ConversationListPage'
+import { ConversationPage } from './features/messages/ConversationPage'
 import { DraftEditor, EditDraftPage } from './features/tasks/DraftEditor'
+import { MyApplicationsPage } from './features/tasks/MyApplicationsPage'
 import { TaskDetailsPage } from './features/tasks/TaskDetailsPage'
 import { TaskListPage } from './features/tasks/TaskListPage'
 import './App.css'
 
 export default function App() {
   const navigate = useNavigate()
-  const { pathname } = useLocation()
+  const { pathname, search, hash, state } = useLocation()
   const [account, setAccount] = useState<Account | null | undefined>(undefined)
   const [loadError, setLoadError] = useState(false)
   const [attempt, setAttempt] = useState(0)
@@ -70,9 +74,13 @@ export default function App() {
       <Routes>
         <Route path="/login" element={<AccountForm key="login" mode="login" onSignIn={setAccount} />} />
         <Route path="/register" element={<AccountForm key="register" mode="register" onSignIn={setAccount} />} />
-        <Route path="*" element={<Navigate to="/login" replace />} />
+        <Route path="*" element={<Navigate to="/login" replace state={{ returnTo: signInReturn(pathname + search + hash) }} />} />
       </Routes>
     )
+  }
+
+  if (pathname === '/login' || pathname === '/register') {
+    return <Navigate to={signInReturn(state?.returnTo, account.role) ?? '/tasks'} replace />
   }
 
   const isCustomer = account.role === 'CUSTOMER'
@@ -85,6 +93,9 @@ export default function App() {
           <nav aria-label="Разделы">
             <NavLink to="/tasks" end>Лента</NavLink>
             {isCustomer && <NavLink to="/tasks/mine">Мои задачи</NavLink>}
+            {isFreelancer && <NavLink to="/applications/mine">Мои отклики</NavLink>}
+            {isFreelancer && <NavLink to="/orders/mine">Мои заказы</NavLink>}
+            <NavLink to="/messages">Сообщения</NavLink>
             {isFreelancer && <NavLink to="/profile">Мой профиль</NavLink>}
           </nav>
           <div className="session-controls">
@@ -98,12 +109,16 @@ export default function App() {
       {signOutError && <p className="workspace error-message" role="alert">Не удалось выйти. Попробуйте ещё раз.</p>}
       <Routes>
         <Route path="/tasks" element={<TaskListPage key="feed" mine={false} />} />
-        <Route path="/tasks/:id" element={<TaskDetailsPage />} />
+        <Route path="/tasks/:id" element={<TaskDetailsPage freelancerId={isFreelancer ? account.id : undefined} />} />
         {isCustomer && <Route path="/tasks/mine" element={<TaskListPage key="mine" mine />} />}
         {isCustomer && <Route path="/tasks/new" element={<DraftEditor />} />}
         {isCustomer && <Route path="/tasks/:id/edit" element={<EditDraftPage />} />}
         {isFreelancer && <Route path="/profile" element={<ProfilePage userId={account.id} />} />}
+        {isFreelancer && <Route path="/applications/mine" element={<MyApplicationsPage key="applications" orders={false} />} />}
+        {isFreelancer && <Route path="/orders/mine" element={<MyApplicationsPage key="orders" orders />} />}
         <Route path="/freelancers/:id" element={<PublicProfilePage />} />
+        <Route path="/messages" element={<ConversationListPage />} />
+        <Route path="/messages/:id" element={<ConversationPage />} />
         <Route path="*" element={<Navigate to="/tasks" replace />} />
       </Routes>
     </>

@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { ApiError } from '../../api'
 import { register, signIn, type Account, type AccountRole } from './accountApi'
+import { signInReturn } from './signInReturn'
 
 type Props = {
   mode: 'login' | 'register'
@@ -24,6 +25,7 @@ export function AccountForm({ mode, onSignIn }: Props) {
   const navigate = useNavigate()
   const location = useLocation()
   const registeredEmail = location.state?.registeredEmail as string | undefined
+  const returnTo = signInReturn(location.state?.returnTo)
   const [email, setEmail] = useState(registeredEmail ?? '')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
@@ -48,12 +50,11 @@ export function AccountForm({ mode, onSignIn }: Props) {
         const { emailVerificationRequired } = await register(email.trim(), password, role)
         navigate(emailVerificationRequired ? '/check-email' : '/login', {
           replace: true,
-          state: { registeredEmail: email.trim(), afterRegistration: true },
+          state: { registeredEmail: email.trim(), afterRegistration: true, returnTo },
         })
       } else {
         const account = await signIn(email.trim(), password)
         onSignIn(account)
-        navigate('/tasks', { replace: true })
       }
     } catch (error) {
       setErrorMessage(submissionError(error))
@@ -99,7 +100,7 @@ export function AccountForm({ mode, onSignIn }: Props) {
               }
             }} required />
           {emailTaken && (
-            <p id="email-error" className="error-message" role="alert">{errorMessage} <Link to="/login">Войти</Link></p>
+            <p id="email-error" className="error-message" role="alert">{errorMessage} <Link to="/login" state={{ returnTo }}>Войти</Link></p>
           )}
           <label htmlFor="account-password">Пароль</label>
           <div className="password-field">
@@ -116,13 +117,13 @@ export function AccountForm({ mode, onSignIn }: Props) {
         </form>
         {!isRegistration && (
           <div className="account-switch account-help">
-            <Link to="/forgot-password" state={{ registeredEmail: email }}>Забыли пароль?</Link>
-            <Link to="/check-email" state={{ registeredEmail: email }}>Подтвердить почту</Link>
+            <Link to="/forgot-password" state={{ registeredEmail: email, returnTo }}>Забыли пароль?</Link>
+            <Link to="/check-email" state={{ registeredEmail: email, returnTo }}>Подтвердить почту</Link>
           </div>
         )}
         <p className="account-switch">
           {isRegistration ? 'Уже есть аккаунт? ' : 'Впервые на платформе? '}
-          <Link to={isRegistration ? '/login' : '/register'}>{isRegistration ? 'Войти' : 'Зарегистрироваться'}</Link>
+          <Link to={isRegistration ? '/login' : '/register'} state={{ returnTo }}>{isRegistration ? 'Войти' : 'Зарегистрироваться'}</Link>
         </p>
       </section>
     </main>
