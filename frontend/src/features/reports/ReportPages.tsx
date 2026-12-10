@@ -34,7 +34,7 @@ export function NewReportPage() {
   }
 
   return (
-    <main className="workspace workspace-narrow">
+    <main className="workspace workspace-narrow reports-new-page">
       <Link to="/reports/mine">Мои обращения</Link>
       <header className="agreement-heading"><h1>Подать обращение</h1></header>
       {type && targetId ? (
@@ -75,7 +75,7 @@ export function ReportsPage({ operator = false, sent = false }: { operator?: boo
   }
 
   return (
-    <main className="workspace workspace-narrow">
+    <main className={`workspace reports-page${operator ? ' operator-page' : ''}`}>
       <h1>{operator ? 'Обращения пользователей' : 'Мои обращения'}</h1>
       {sent && <p className="notice" role="status">Обращение отправлено.</p>}
       {operator && (

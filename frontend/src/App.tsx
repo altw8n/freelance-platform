@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
-import { Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router'
+import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router'
 import { AccountEmailConfirmPage, AccountEmailRequestPage } from './features/account/AccountEmailPage'
 import { AccountForm } from './features/account/AccountForm'
-import { getCurrentAccount, roleNames, signOut, type Account } from './features/account/accountApi'
+import { getCurrentAccount, signOut, type Account } from './features/account/accountApi'
 import { signInReturn } from './features/account/signInReturn'
+import { AppHeader } from './features/layout/AppHeader'
+import { LandingPage } from './features/landing/LandingPage'
 import { ProfilePage } from './features/profile/ProfilePage'
 import { PublicProfilePage } from './features/profile/PublicProfilePage'
 import { ConversationListPage } from './features/messages/ConversationListPage'
@@ -57,6 +59,7 @@ export default function App() {
   if (pathname === '/reset-password') return <AccountEmailConfirmPage key={pathname} purpose="password-reset" />
 
   if (loadError) {
+    if (pathname === '/') return <LandingPage />
     return (
       <main className="workspace workspace-narrow">
         <h1>Не удалось подключиться</h1>
@@ -70,12 +73,14 @@ export default function App() {
   }
 
   if (account === undefined) {
+    if (pathname === '/') return <LandingPage />
     return <main className="workspace" role="status">Проверяем сессию…</main>
   }
 
   if (account === null) {
     return (
       <Routes>
+        <Route path="/" element={<LandingPage />} />
         <Route path="/login" element={<AccountForm key="login" mode="login" onSignIn={setAccount} />} />
         <Route path="/register" element={<AccountForm key="register" mode="register" onSignIn={setAccount} />} />
         <Route path="*" element={<Navigate to="/login" replace state={{ returnTo: signInReturn(pathname + search + hash) }} />} />
@@ -91,27 +96,7 @@ export default function App() {
   const isFreelancer = account.role === 'FREELANCER'
   return (
     <>
-      <header className="site-header">
-        <div className="header-layout">
-          <Link className="wordmark" to="/tasks">Платформа цифровых задач</Link>
-          <nav aria-label="Разделы">
-            <NavLink to="/tasks" end>Лента</NavLink>
-            {isCustomer && <NavLink to="/tasks/mine">Мои задачи</NavLink>}
-            {isFreelancer && <NavLink to="/applications/mine">Мои отклики</NavLink>}
-            {isFreelancer && <NavLink to="/orders/mine">Мои заказы</NavLink>}
-            <NavLink to="/messages">Сообщения</NavLink>
-            <NavLink to="/reports/mine">Обращения</NavLink>
-            {account.isOperator && <NavLink to="/operator/reports">Модерация</NavLink>}
-            {isFreelancer && <NavLink to="/profile">Мой профиль</NavLink>}
-          </nav>
-          <div className="session-controls">
-            <span className="session-email">{account.email} · {roleNames[account.role]}</span>
-            <button type="button" className="secondary" disabled={signingOut} onClick={() => void handleSignOut()}>
-              {signingOut ? 'Выходим…' : 'Выйти'}
-            </button>
-          </div>
-        </div>
-      </header>
+      <AppHeader account={account} signingOut={signingOut} onSignOut={() => void handleSignOut()} />
       {signOutError && <p className="workspace error-message" role="alert">Не удалось выйти. Попробуйте ещё раз.</p>}
       <Routes>
         <Route path="/tasks" element={<TaskListPage key="feed" mine={false} />} />

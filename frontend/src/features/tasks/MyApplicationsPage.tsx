@@ -54,9 +54,9 @@ export function MyApplicationsPage({ orders }: { orders: boolean }) {
   }
 
   return (
-    <main className="workspace">
+    <main className={`workspace my-work-page${orders ? ' my-orders-page' : ' my-applications-page'}`}>
       <div className="page-heading">
-        <h1>{orders ? 'Мои заказы' : 'Мои отклики'}</h1>
+        <div><p className="eyebrow">РАБОЧИЙ КАБИНЕТ</p><h1>{orders ? 'Мои заказы' : 'Мои отклики'}</h1><p>{orders ? 'Выбранные задачи и ход работы по ним.' : 'Предложения, отправленные заказчикам.'}</p></div>
         {items && <button className="secondary" type="button" disabled={pending} onClick={refresh}>Обновить</button>}
       </div>
       {notice && <p className="notice page-notice" role="status">{notice}</p>}
@@ -73,7 +73,7 @@ export function MyApplicationsPage({ orders }: { orders: boolean }) {
         </p>
       )}
       {items && items.length > 0 && (
-        <ul className="task-list">
+        <ul className="task-list work-list">
           {items.map((item) => (
             <li className="task-item expanded" key={item.id}>
               <h2><Link to={`/tasks/${item.taskId}`}>{item.taskTitle ?? 'Задача'}</Link></h2>

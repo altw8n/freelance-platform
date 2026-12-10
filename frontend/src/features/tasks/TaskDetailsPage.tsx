@@ -58,20 +58,27 @@ function TaskDetailsContent({ id, freelancerId }: { id: string; freelancerId?: n
   const statusMessage = applicationState && applicationStatus[applicationState]
   return (
     <main className="workspace workspace-narrow task-details">
-      <header>
+      <header className="task-detail-heading">
         <Link to={isOwner ? '/tasks/mine' : '/tasks'}>{isOwner ? 'Мои задачи' : 'Лента'}</Link>
         <h1>{task.title ?? 'Задача'}</h1>
       </header>
-      <p className="field-note">Статус: {taskStatusLabel[task.status]}</p>
-      {canEdit && task.status === 'OPEN' && <p><Link to={`/tasks/${id}/edit`}>Редактировать задачу</Link></p>}
-      {budget && <p className="task-budget">Бюджет: {budget}</p>}
-      {task.category && <p className="field-note">Категория: {categoryLabels[task.category]}</p>}
-      {task.experienceLevel && <p className="field-note">Уровень: {experienceLabels[task.experienceLevel]}</p>}
-      {task.estimatedDays && <p className="field-note">Предполагаемый срок: {task.estimatedDays} дн.</p>}
-      {task.description && <p className="task-description">{task.description}</p>}
-      {details.conversationId !== null && <p><Link to={`/messages/${details.conversationId}`}>Открыть диалог</Link></p>}
-      {details.hasAgreement && <p><Link to={`/tasks/${id}/terms`}>Условия заказа</Link></p>}
-      {(isOwner || details.hasAgreement) && <p><Link to={`/tasks/${id}/result`}>Результат и история</Link></p>}
+      <div className="task-detail-layout">
+      <section className="task-detail-main" aria-label="Описание задачи">
+      <p className="task-status-line"><span className="status-dot" aria-hidden="true" />{taskStatusLabel[task.status]}</p>
+      {task.description && <div className="task-description-block"><h2>О задаче</h2><p className="task-description">{task.description}</p></div>}
+      {isOwner && <ApplicationsList id={id} open={task.status === 'OPEN'} onSelection={refresh} />}
+      </section>
+      <aside className="task-detail-rail" aria-label="Условия и действия">
+      {budget && <div className="task-budget-panel"><span>БЮДЖЕТ</span><strong>{budget}</strong></div>}
+      <dl className="task-facts">
+        {task.category && <div><dt>Категория</dt><dd>{categoryLabels[task.category]}</dd></div>}
+        {task.experienceLevel && <div><dt>Уровень</dt><dd>{experienceLabels[task.experienceLevel]}</dd></div>}
+        {task.estimatedDays && <div><dt>Предполагаемый срок</dt><dd>{task.estimatedDays} дней</dd></div>}
+      </dl>
+      {canEdit && task.status === 'OPEN' && <Link className="button button-secondary" to={`/tasks/${id}/edit`}>Редактировать задачу</Link>}
+      {details.conversationId !== null && <Link to={`/messages/${details.conversationId}`}>Открыть диалог</Link>}
+      {details.hasAgreement && <Link to={`/tasks/${id}/terms`}>Условия заказа</Link>}
+      {(isOwner || details.hasAgreement) && <Link to={`/tasks/${id}/result`}>Результат и история</Link>}
       {statusMessage && <p className="notice" role="status">{statusMessage}</p>}
       {applicationState === 'SELECTED' && <p><Link to="/orders/mine">Мои заказы</Link></p>}
       {applicationState === 'SENT' && <p><Link to="/applications/mine">Мои отклики</Link></p>}
@@ -88,8 +95,9 @@ function TaskDetailsContent({ id, freelancerId }: { id: string; freelancerId?: n
         <ApplicationForm id={id} initialPricing={task.budget.pricingType} version={task.publicationVersion}
           freelancerId={freelancerId} onConflict={refresh} />
       )}
-      {isOwner && <ApplicationsList id={id} open={task.status === 'OPEN'} onSelection={refresh} />}
       <p><Link to={reportLink('TASK', task.id)}>Подать обращение по задаче</Link></p>
+      </aside>
+      </div>
     </main>
   )
 }

@@ -89,9 +89,12 @@ function FeedPage() {
   }
 
   return (
-    <main className="workspace">
-      <div className="page-heading"><h1>Лента задач</h1></div>
+    <main className="workspace feed-page">
+      <div className="page-heading"><div><p className="eyebrow">ОТКРЫТЫЕ ПРОЕКТЫ</p><h1>Лента задач</h1><p>Найдите задачу, которая подходит вашему опыту и интересам.</p></div></div>
+      <div className="feed-layout">
+      <aside className="feed-filter-rail" aria-label="Поиск и фильтры">
       <form className="feed-filters" key={`filters:${filters}`} onSubmit={applyFilters}>
+        <h2>Поиск и фильтры</h2>
         <div className="field-layout feed-search">
           <label htmlFor="feed-query">Поиск по названию и описанию</label>
           <input id="feed-query" name="q" type="search" defaultValue={search.get('q') ?? ''} maxLength={120} />
@@ -123,7 +126,9 @@ function FeedPage() {
           {filters.size > 0 && <Link to="/tasks">Сбросить фильтры</Link>}
         </div>
       </form>
+      </aside>
       <FeedResults key={`results:${search}`} query={search.toString()} />
+      </div>
     </main>
   )
 }

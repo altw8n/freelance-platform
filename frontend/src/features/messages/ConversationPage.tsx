@@ -181,7 +181,7 @@ function ConversationContent({ id }: { id: string }) {
   }
 
   return (
-    <main className="workspace workspace-narrow conversation-page">
+    <main className="workspace conversation-page">
       <Link to="/messages">Все диалоги</Link>
       {loadError && (
         <div>
@@ -195,7 +195,7 @@ function ConversationContent({ id }: { id: string }) {
       {!loadError && !ready && <p role="status">Загружаем диалог…</p>}
       {conversation && (
         <>
-          <header className="conversation-heading">
+      <header className="conversation-heading">
             <h1>{conversation.otherName}</h1>
             <Link to={`/tasks/${conversation.taskId}`}>{conversation.taskTitle ?? 'К задаче'}</Link>
             <div className="form-actions report-links">
@@ -204,6 +204,8 @@ function ConversationContent({ id }: { id: string }) {
             </div>
           </header>
           {historyError && <p className="error-message" role="alert">{historyError}</p>}
+          <div className="conversation-workspace">
+          <section className="conversation-thread" aria-label="Переписка">
           <div className="conversation-transcript" ref={transcript} role="region" aria-label="История сообщений" tabIndex={0}>
             {hasOlder && (
               <button type="button" className="secondary conversation-older" disabled={loadingOlder}
@@ -238,6 +240,9 @@ function ConversationContent({ id }: { id: string }) {
               </button>
             </div>
           </form>
+          </section>
+          <aside className="conversation-context"><p className="eyebrow">ОБСУЖДЕНИЕ</p><h2>{conversation.taskTitle ?? 'Задача'}</h2><p>Переписка доступна только участникам задачи.</p><Link to={`/tasks/${conversation.taskId}`}>Открыть задачу ↗</Link></aside>
+          </div>
         </>
       )}
     </main>

@@ -30,7 +30,7 @@ function ProfileContent({ id, own }: { id: string; own: boolean }) {
   }, [id, attempt])
 
   return (
-    <main className="workspace workspace-narrow task-details">
+    <main className="workspace profile-public-page">
       <Link to={preview ? (validTask ? `/profile?task=${taskId}` : '/profile') : validTask ? `/tasks/${taskId}` : '/tasks'}>
         {preview ? 'Мой профиль' : validTask ? 'К задаче' : 'Лента'}
       </Link>
@@ -46,13 +46,14 @@ function ProfileContent({ id, own }: { id: string; own: boolean }) {
       {!error && !data && <p role="status">Загружаем профиль…</p>}
       {data && (
         <>
-          <header>
-            <h1>{[data.profile.lastName, data.profile.firstName, data.profile.middleName].filter(Boolean).join(' ')}</h1>
+          <header className="public-profile-intro">
+            <div><p className="eyebrow">ПРОФИЛЬ ИСПОЛНИТЕЛЯ</p><h1>{[data.profile.lastName, data.profile.firstName, data.profile.middleName].filter(Boolean).join(' ')}</h1>
+            {data.profile.specialization && <p className="task-budget">{data.profile.specialization}</p>}
+            {data.profile.about && <p className="task-description">{data.profile.about}</p>}</div>
+            <div className="public-profile-meta">{data.profile.university && <p>{data.profile.university}</p>}
+            {data.profile.githubUrl && <p><a href={data.profile.githubUrl} target="_blank" rel="noopener noreferrer">GitHub ↗</a></p>}</div>
           </header>
-          {data.profile.specialization && <p className="task-budget">{data.profile.specialization}</p>}
-          {data.profile.about && <p className="task-description">{data.profile.about}</p>}
-          {data.profile.university && <p>{data.profile.university}</p>}
-          {data.profile.githubUrl && <p><a href={data.profile.githubUrl} target="_blank" rel="noopener noreferrer">GitHub</a></p>}
+          <div className="public-profile-content"><div className="public-profile-main">
           {data.profile.skills.length > 0 && (
             <section className="task-details-section">
               <h2>Навыки</h2>
@@ -71,8 +72,8 @@ function ProfileContent({ id, own }: { id: string; own: boolean }) {
               </ul>
             )}
           </section>
-          <ProfileReviewsPanel id={id} />
-          {!own && <p><Link to={reportLink('USER', id)}>Пожаловаться на профиль</Link></p>}
+          </div><aside className="public-profile-rail"><ProfileReviewsPanel id={id} />
+          {!own && <p><Link to={reportLink('USER', id)}>Пожаловаться на профиль</Link></p>}</aside></div>
         </>
       )}
     </main>

@@ -69,7 +69,7 @@ function OperatorReportContent({ id }: { id: string }) {
 
   const chatTarget = data?.report.targetType === 'MESSAGE' || data?.report.targetType === 'CONVERSATION'
   return (
-    <main className="workspace workspace-narrow">
+    <main className="workspace operator-page">
       <Link to="/operator/reports">Все обращения</Link>
       <header className="agreement-heading"><h1>Обращение № {id}</h1></header>
       {error && <p className="error-message" role="alert">{error}</p>}

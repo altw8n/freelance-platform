@@ -115,7 +115,6 @@ export function AccountEmailConfirmPage({ purpose }: { purpose: AccountLinkPurpo
 function EmailPanel({ title, children }: { title: string; children: ReactNode }) {
   return (
     <main className="account-page">
-      <p className="wordmark">Платформа цифровых задач</p>
       <section className="account-panel">
         <h1>{title}</h1>
         {children}

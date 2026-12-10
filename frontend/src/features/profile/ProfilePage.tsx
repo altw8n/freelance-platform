@@ -37,8 +37,8 @@ export function ProfilePage({ userId }: { userId: number }) {
   }, [attempt])
 
   return (
-    <main className="workspace workspace-narrow">
-      <h1>Мой профиль</h1>
+    <main className="workspace profile-page">
+      <header className="page-heading"><div><p className="eyebrow">ПРОФИЛЬ И ПОРТФОЛИО</p><h1>Мой профиль</h1><p>Расскажите о специализации и проектах, которые показывают ваш подход.</p></div></header>
       {taskPath && <Link to={taskPath}>Вернуться к задаче</Link>}
       {profile.status === 'ready' && (
         <ProfileEditor key={userId} initialFields={profile.fields} userId={userId} taskPath={taskPath} />
@@ -66,14 +66,16 @@ function ProfileEditor({ initialFields, userId, taskPath }: {
   const previewQuery = taskPath ? `?preview=1&task=${taskPath.split('/').pop()}` : '?preview=1'
 
   return (
-    <>
-      {profileExists && <p className="profile-link"><Link to={`/freelancers/${userId}${previewQuery}`}>Как выглядит мой профиль</Link></p>}
+    <div className="profile-editor-layout">
+      <section className="profile-editor-main">
+      <div className="profile-section-heading"><span className="eyebrow">ОСНОВНАЯ ИНФОРМАЦИЯ</span>{profileExists && <Link to={`/freelancers/${userId}${previewQuery}`}>Предпросмотр профиля ↗</Link>}</div>
       <ProfileForm initialFields={initialFields} onSave={() => setProfileExists(true)} />
-      <section className="task-details-section">
+      </section>
+      <section className="task-details-section profile-portfolio-rail">
         <h2>Портфолио</h2>
         {profileExists ? <PortfolioEditor /> : <p className="field-note">Сохраните имя и фамилию, чтобы добавить проект.</p>}
       </section>
-    </>
+    </div>
   )
 }
 

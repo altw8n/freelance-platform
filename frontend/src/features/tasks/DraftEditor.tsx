@@ -214,7 +214,8 @@ export function DraftEditor({ draft }: { draft?: Task }) {
     <main className="workspace workspace-narrow">
       <Link to={isOpen ? `/tasks/${draft.id}` : '/tasks/mine'}>{isOpen ? 'К задаче' : 'Мои задачи'}</Link>
       <h1>{title}</h1>
-      <form className="field-layout editor-form" onSubmit={handleSubmit} aria-busy={pending !== null}>
+      <div className="task-editor-layout">
+      <form className="field-layout editor-form task-editor-form" onSubmit={handleSubmit} aria-busy={pending !== null}>
         <label htmlFor="task-title">Название задачи</label>
         <input id="task-title" maxLength={isOpen ? Math.max(120, savedFields.title.length) : 255} value={fields.title} disabled={pending !== null}
           aria-describedby="task-title-hint" placeholder="Например, Telegram-бот для записи клиентов"
@@ -286,6 +287,18 @@ export function DraftEditor({ draft }: { draft?: Task }) {
           )}
         </div>
       </form>
+      <aside className="task-editor-aside">
+        <p className="eyebrow">ПОДГОТОВКА</p>
+        <h2>Публикация задачи</h2>
+        <p>Заполните описание и определите бюджет. Черновик можно сохранить и вернуться к нему позже.</p>
+        <ol className="editor-checklist">
+          <li className={titleReady ? 'is-ready' : ''}><span aria-hidden="true">{titleReady ? '✓' : '01'}</span><div><strong>Название</strong><small>{titleReady ? 'Готово' : 'От 8 до 120 символов'}</small></div></li>
+          <li className={descriptionReady ? 'is-ready' : ''}><span aria-hidden="true">{descriptionReady ? '✓' : '02'}</span><div><strong>Описание</strong><small>{descriptionReady ? 'Готово' : 'От 40 символов'}</small></div></li>
+          <li className={canPublish ? 'is-ready' : ''}><span aria-hidden="true">{canPublish ? '✓' : '03'}</span><div><strong>Бюджет</strong><small>{canPublish ? 'Готово' : 'Укажите сумму или выберите «Обсуждается»'}</small></div></li>
+        </ol>
+        <p className="field-note">Публикация не обязывает выбрать отклик. Условия работы стороны согласуют отдельно.</p>
+      </aside>
+      </div>
     </main>
   )
 }

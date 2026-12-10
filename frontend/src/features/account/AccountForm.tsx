@@ -26,10 +26,13 @@ export function AccountForm({ mode, onSignIn }: Props) {
   const location = useLocation()
   const registeredEmail = location.state?.registeredEmail as string | undefined
   const returnTo = signInReturn(location.state?.returnTo)
+  const requestedRole = new URLSearchParams(location.search).get('role')
   const [email, setEmail] = useState(registeredEmail ?? '')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
-  const [role, setRole] = useState<AccountRole | null>(null)
+  const [role, setRole] = useState<AccountRole | null>(
+    isRegistration && (requestedRole === 'CUSTOMER' || requestedRole === 'FREELANCER') ? requestedRole : null,
+  )
   const [pending, setPending] = useState(false)
   const [errorMessage, setErrorMessage] = useState('')
   const [emailTaken, setEmailTaken] = useState(false)
@@ -66,7 +69,6 @@ export function AccountForm({ mode, onSignIn }: Props) {
 
   return (
     <main className="account-page">
-      <p className="wordmark">Платформа цифровых задач</p>
       <section className="account-panel">
         <h1>{isRegistration ? 'Создать аккаунт' : 'Вход в аккаунт'}</h1>
         {!isRegistration && location.state?.afterRegistration && !errorMessage && (
