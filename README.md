@@ -47,7 +47,7 @@ freelance-platform/
 │   ├── src/App.tsx         # навигация и маршруты
 │   └── package.json        # зависимости и команды frontend
 ├── docs/                   # документы
-├── compose.yaml            # PostgreSQL и Mailpit для локального запуска
+├── compose.yaml            # frontend, backend, PostgreSQL и Mailpit
 └── README.md
 ```
 
@@ -55,16 +55,13 @@ freelance-platform/
 
 ## Локальный запуск
 
-Инструкция рассчитана на Linux и macOS. Нужны три терминала из корневой папки проекта. Docker Compose запустит PostgreSQL и Mailpit, backend и frontend запускаются локально.
+Весь проект запускается через Docker Compose из корневой папки. Локально устанавливать JDK, Gradle или Node.js не нужно.
 
 ### Что установить
 
 - Git.
-- Docker Engine или Docker Desktop с Docker Compose. Должны работать команды `docker --version` и `docker compose version`.
-- JDK 21. Проверьте версию командой `java -version`. Если установлено несколько JDK, настройте `JAVA_HOME` на JDK 21.
-- Node.js версии 20.19 или новее в ветке 20, либо 22.12 или новее. npm входит в состав Node.js.
-- Доступ в интернет для первой загрузки Docker-образов и зависимостей Gradle и npm.
-
+- Docker Engine или Docker Desktop с Docker Compose. Проверьте команды `docker --version` и `docker compose version` и убедитесь, что Docker запущен.
+- Доступ в интернет для первой загрузки образов и зависимостей.
 
 ### 1. Клонировать репозиторий
 
@@ -73,85 +70,55 @@ git clone https://github.com/altw8n/freelance-platform.git
 cd freelance-platform
 ```
 
-### 2. Создать локальный файл окружения
-
-В корне проекта создайте файл `.env`:
-
-```dotenv
-POSTGRES_PASSWORD=local_dev_password
-```
-
-Для локальной разработки можно выбрать другой пароль без пробелов и специальных символов оболочки. Он понадобится контейнеру PostgreSQL и backend. Файл `.env` игнорируется Git и создаётся отдельно после клонирования.
-
-### 3. Запустить PostgreSQL и Mailpit
-
-В первом терминале из корня проекта выполните:
+### 2. Создать файл окружения
 
 ```bash
-docker compose up -d --wait
+cp .env.example .env
+```
+
+В `.env` задаётся пароль локальной базы `POSTGRES_PASSWORD`. При желании замените пример пароля. Файл `.env` игнорируется Git.
+
+### 3. Запустить приложение
+
+```bash
+docker compose up --build -d
+```
+
+При первом запуске загрузка зависимостей и сборка могут занять несколько минут. Посмотреть состояние и журналы можно командами:
+
+```bash
 docker compose ps
+docker compose logs -f backend frontend
 ```
 
-Ожидайте, пока PostgreSQL станет `healthy`. Mailpit принимает отладочные письма и показывает их по адресу [http://localhost:8025](http://localhost:8025).
+Дождитесь сообщения `Started BackendApplicationKt` в журнале backend. Остановить просмотр журналов можно сочетанием `Ctrl+C`: контейнеры продолжат работу.
 
-### 4. Запустить backend
+- Приложение: [http://localhost:5173](http://localhost:5173).
+- Backend: `http://localhost:8080`.
+- Письма Mailpit: [http://localhost:8025](http://localhost:8025).
 
-Во втором терминале перейдите в папку backend и загрузите пароль из корневого `.env`:
+PostgreSQL запускается в контейнере; Flyway автоматически применяет миграции при запуске backend. Порты сервисов доступны только на локальном компьютере.
+
+### Изменения кода и письма
+
+Frontend работает через сервер разработки Vite: изменения в `frontend/src`, `frontend/public`, `frontend/index.html` и `frontend/vite.config.ts` доступны контейнеру сразу. После изменения npm-зависимостей пересоберите frontend:
 
 ```bash
-cd backend
-set -a
-. ../.env
-set +a
+docker compose up -d --build frontend
 ```
 
-Запустите приложение, передав параметры подключения:
+Backend запускается из собранного JAR. После изменения его исходного кода пересоберите контейнер:
 
 ```bash
-SPRING_DATASOURCE_URL=jdbc:postgresql://127.0.0.1:5432/freelance \
-SPRING_DATASOURCE_USERNAME=freelance \
-SPRING_DATASOURCE_PASSWORD="$POSTGRES_PASSWORD" \
-./gradlew bootRun
+docker compose up -d --build backend
 ```
 
-При первом запуске Gradle скачает зависимости. Дождитесь сообщения `Started BackendApplicationKt`. Backend будет доступен на `http://localhost:8080`. Flyway автоматически создаст и обновит таблицы.
-
-### 5. Запустить frontend
-
-В третьем терминале из корня проекта выполните:
-
-```bash
-cd frontend
-npm ci
-npm run dev
-```
-
-Откройте адрес, который покажет Vite. Обычно это [http://localhost:5173](http://localhost:5173). В режиме разработки Vite перенаправляет запросы `/api` на backend через порт 8080.
-
-
-### Письма в локальной среде
-
-По умолчанию обязательное подтверждение почты при регистрации отключено. Для проверки восстановления пароля запросите ссылку на странице входа и откройте письмо в Mailpit по адресу [http://localhost:8025](http://localhost:8025). Письма остаются в локальном Mailpit.
-
-Чтобы проверить обязательное подтверждение почты, запустите backend с переменной окружения `EMAIL_VERIFICATION_REQUIRED=true`. Например, добавьте её к команде запуска backend:
-
-```bash
-EMAIL_VERIFICATION_REQUIRED=true \
-SPRING_DATASOURCE_URL=jdbc:postgresql://127.0.0.1:5432/freelance \
-SPRING_DATASOURCE_USERNAME=freelance \
-SPRING_DATASOURCE_PASSWORD="$POSTGRES_PASSWORD" \
-./gradlew bootRun
-```
-
-Эту команду выполняют из папки `backend` после загрузки `../.env`, как показано выше.
+По умолчанию подтверждение почты при регистрации отключено. Чтобы включить его, добавьте `EMAIL_VERIFICATION_REQUIRED=true` в `.env` и пересоздайте backend командой `docker compose up -d backend`. Письма для подтверждения и восстановления пароля можно посмотреть в Mailpit.
 
 ### Завершение работы
-
-Остановите frontend и backend сочетанием `Ctrl+C` в соответствующих терминалах. Затем из корня проекта остановите контейнеры:
 
 ```bash
 docker compose down
 ```
 
-Данные PostgreSQL сохраняются в Docker-томе `postgres-data` между запусками. При первом создании тома PostgreSQL использует пароль из `.env`. Если позже изменить только `.env`, пароль существующего пользователя в базе автоматически не изменится.
-
+Данные PostgreSQL сохраняются в Docker-томе `postgres-data` между запусками. При первом создании тома PostgreSQL использует пароль из `.env`. Если позже изменить только `.env`, пароль существующего пользователя в базе автоматически не изменится. Команда `docker compose down -v` удаляет том и данные базы.
