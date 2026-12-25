@@ -1,8 +1,8 @@
 package com.freelanceplatform.backend.account
 
 import com.freelanceplatform.backend.report.ReportRepository
-import java.security.Principal
 import org.springframework.http.HttpStatus
+import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.security.web.csrf.CsrfToken
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.RequestMapping
@@ -16,10 +16,10 @@ class SessionController(
     private val operators: ReportRepository,
 ) {
     @GetMapping("/me")
-    fun me(principal: Principal): SessionUser {
-        val user = userRepository.findByEmail(principal.name) ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED)
+    fun me(@AuthenticationPrincipal principal: AccountPrincipal): SessionUser {
+        val user = userRepository.findById(principal.userId).orElseThrow { ResponseStatusException(HttpStatus.UNAUTHORIZED) }
 
-        val id = checkNotNull(user.id)
+        val id = principal.userId
         return SessionUser(
             id = id,
             email = user.email,

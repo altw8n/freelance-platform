@@ -1,10 +1,10 @@
 package com.freelanceplatform.backend.message
 
-import com.freelanceplatform.backend.account.UserRepository
-import java.security.Principal
+import com.freelanceplatform.backend.account.AccountPrincipal
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
 import org.springframework.http.ProblemDetail
+import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.GetMapping
@@ -19,17 +19,17 @@ import org.springframework.web.server.ResponseStatusException
 
 @RestController
 @RequestMapping("/api")
-class ConversationController(private val service: ConversationService, private val users: UserRepository) {
+class ConversationController(private val service: ConversationService) {
     @PutMapping("/tasks/{taskId}/applications/{applicationId}/conversation")
-    fun open(@PathVariable taskId: Long, @PathVariable applicationId: Long, principal: Principal): ConversationLink =
-        service.open(taskId, applicationId, userId(principal))
+    fun open(@PathVariable taskId: Long, @PathVariable applicationId: Long, @AuthenticationPrincipal principal: AccountPrincipal): ConversationLink =
+        service.open(taskId, applicationId, principal.userId)
 
     @GetMapping("/conversations")
-    fun list(principal: Principal): List<ConversationResponse> = service.list(userId(principal))
+    fun list(@AuthenticationPrincipal principal: AccountPrincipal): List<ConversationResponse> = service.list(principal.userId)
 
     @GetMapping("/conversations/{id}")
-    fun detail(@PathVariable id: Long, principal: Principal): ConversationResponse =
-        service.detail(id, userId(principal))
+    fun detail(@PathVariable id: Long, @AuthenticationPrincipal principal: AccountPrincipal): ConversationResponse =
+        service.detail(id, principal.userId)
 
     @GetMapping("/conversations/{id}/messages")
     fun history(
@@ -37,12 +37,12 @@ class ConversationController(private val service: ConversationService, private v
         @RequestParam(required = false) before: Long?,
         @RequestParam(required = false) after: Long?,
         @RequestParam(defaultValue = "30") limit: Int,
-        principal: Principal,
-    ): MessagePage = service.history(id, userId(principal), before, after, limit)
+        @AuthenticationPrincipal principal: AccountPrincipal,
+    ): MessagePage = service.history(id, principal.userId, before, after, limit)
 
     @PostMapping("/conversations/{id}/messages")
-    fun send(@PathVariable id: Long, @RequestBody message: SendMessageRequest, principal: Principal): MessageResponse =
-        service.send(id, userId(principal), message)
+    fun send(@PathVariable id: Long, @RequestBody message: SendMessageRequest, @AuthenticationPrincipal principal: AccountPrincipal): MessageResponse =
+        service.send(id, principal.userId, message)
 
     @ExceptionHandler(ResponseStatusException::class)
     fun handleError(error: ResponseStatusException): ProblemDetail = error.body
@@ -53,6 +53,4 @@ class ConversationController(private val service: ConversationService, private v
             .header(HttpHeaders.RETRY_AFTER, error.retryAfterSeconds.toString())
             .body(ProblemDetail.forStatusAndDetail(HttpStatus.TOO_MANY_REQUESTS, "Слишком много сообщений. Попробуйте чуть позже."))
 
-    private fun userId(principal: Principal): Long =
-        users.findByEmail(principal.name)?.id ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED)
 }

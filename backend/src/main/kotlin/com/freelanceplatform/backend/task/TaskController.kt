@@ -1,13 +1,14 @@
 package com.freelanceplatform.backend.task
 
+import com.freelanceplatform.backend.account.AccountPrincipal
 import com.freelanceplatform.backend.account.UserRepository
 import com.freelanceplatform.backend.account.UserRole
 import com.freelanceplatform.backend.agreement.AgreementRepository
 import com.freelanceplatform.backend.application.TaskApplicationService
 import com.freelanceplatform.backend.message.ConversationRepository
-import java.security.Principal
 import org.springframework.http.HttpStatus
 import org.springframework.http.ProblemDetail
+import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PatchMapping
@@ -32,11 +33,11 @@ class TaskController(
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     fun createDraft(
-        principal: Principal,
+        @AuthenticationPrincipal principal: AccountPrincipal,
         @RequestBody request: CreateTaskRequest,
     ): TaskResponse {
         val task = taskService.createDraft(
-            customerId = currentUserId(principal),
+            customerId = principal.userId,
             title = request.title,
             description = request.description,
             budget = request.budget?.toBudget(),
@@ -49,11 +50,11 @@ class TaskController(
     @PostMapping("/{id}/publish")
     fun publishTask(
         @PathVariable("id") taskId: Long,
-        principal: Principal,
+        @AuthenticationPrincipal principal: AccountPrincipal,
     ): TaskResponse {
         val task = taskService.publishTask(
             taskId = taskId,
-            customerId = currentUserId(principal),
+            customerId = principal.userId,
         )
 
         return task.toResponse()
@@ -70,14 +71,13 @@ class TaskController(
     ): TaskFeedResponse = taskService.listFeed(q, category, pricingType, budget, after, limit)
 
     @GetMapping("/{id}/edit")
-    fun getEditableTask(@PathVariable("id") id: Long, principal: Principal): TaskResponse =
-        taskService.getEditableTask(id, currentUserId(principal)).toResponse()
+    fun getEditableTask(@PathVariable("id") id: Long, @AuthenticationPrincipal principal: AccountPrincipal): TaskResponse =
+        taskService.getEditableTask(id, principal.userId).toResponse()
 
     @GetMapping("/{id}")
-    fun getPublishedTask(@PathVariable("id") taskId: Long, principal: Principal): TaskDetailsResponse {
-        val user = userRepository.findByEmail(principal.name)
-            ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED)
-        val userId = checkNotNull(user.id)
+    fun getPublishedTask(@PathVariable("id") taskId: Long, @AuthenticationPrincipal principal: AccountPrincipal): TaskDetailsResponse {
+        val user = userRepository.findById(principal.userId).orElseThrow { ResponseStatusException(HttpStatus.UNAUTHORIZED) }
+        val userId = principal.userId
         val task = taskService.getPublishedTask(taskId, userId)
         return TaskDetailsResponse(
             task = taskService.describeTasks(listOf(task)).single(),
@@ -94,24 +94,19 @@ class TaskController(
     }
 
     @GetMapping("/mine")
-    fun listMyTasks(principal: Principal): List<TaskResponse> =
-        taskService.describeTasks(taskService.listCustomerTasks(currentUserId(principal)))
+    fun listMyTasks(@AuthenticationPrincipal principal: AccountPrincipal): List<TaskResponse> =
+        taskService.describeTasks(taskService.listCustomerTasks(principal.userId))
 
-    private fun currentUserId(principal: Principal): Long {
-        val user = userRepository.findByEmail(principal.name)
-            ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED)
-        return checkNotNull(user.id)
-    }
 
     @PatchMapping("/{id}")
     fun updateDraft(
         @PathVariable("id") taskId: Long,
-        principal: Principal,
+        @AuthenticationPrincipal principal: AccountPrincipal,
         @RequestBody request: UpdateTaskRequest,
     ): TaskResponse {
         val task = taskService.updateDraft(
             taskId = taskId,
-            customerId = currentUserId(principal),
+            customerId = principal.userId,
             title = request.title,
             description = request.description,
             budget = request.budget?.toBudget(),

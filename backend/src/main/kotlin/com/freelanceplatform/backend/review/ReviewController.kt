@@ -1,9 +1,8 @@
 package com.freelanceplatform.backend.review
 
-import com.freelanceplatform.backend.account.UserRepository
-import java.security.Principal
-import org.springframework.http.HttpStatus
+import com.freelanceplatform.backend.account.AccountPrincipal
 import org.springframework.http.ProblemDetail
+import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
@@ -16,10 +15,10 @@ import org.springframework.web.server.ResponseStatusException
 
 @RestController
 @RequestMapping("/api")
-class ReviewController(private val reviews: ReviewService, private val users: UserRepository) {
+class ReviewController(private val reviews: ReviewService) {
     @PostMapping("/tasks/{taskId}/review")
-    fun create(@PathVariable taskId: Long, @RequestBody request: CreateReviewRequest, principal: Principal): OrderReview =
-        reviews.create(taskId, users.findByEmail(principal.name)?.id ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED), request)
+    fun create(@PathVariable taskId: Long, @RequestBody request: CreateReviewRequest, @AuthenticationPrincipal principal: AccountPrincipal): OrderReview =
+        reviews.create(taskId, principal.userId, request)
 
     @GetMapping("/freelancer-profiles/{id}/reviews")
     fun profile(

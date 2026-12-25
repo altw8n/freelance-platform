@@ -1,10 +1,10 @@
 package com.freelanceplatform.backend.application
 
-import com.freelanceplatform.backend.account.UserRepository
+import com.freelanceplatform.backend.account.AccountPrincipal
 import jakarta.validation.Valid
-import java.security.Principal
 import org.springframework.http.HttpStatus
 import org.springframework.http.ProblemDetail
+import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
@@ -20,33 +20,32 @@ import org.springframework.web.server.ResponseStatusException
 @RequestMapping("/api")
 class TaskApplicationController(
     private val service: TaskApplicationService,
-    private val users: UserRepository,
 ) {
     @PostMapping("/tasks/{taskId}/applications")
     @ResponseStatus(HttpStatus.CREATED)
     fun create(
         @PathVariable("taskId") taskId: Long,
-        principal: Principal,
+        @AuthenticationPrincipal principal: AccountPrincipal,
         @Valid @RequestBody request: CreateTaskApplicationRequest,
     ) {
-        service.create(taskId, currentUserId(principal), request)
+        service.create(taskId, principal.userId, request)
     }
 
     @GetMapping("/tasks/{taskId}/applications")
     fun list(
         @PathVariable("taskId") taskId: Long,
-        principal: Principal,
+        @AuthenticationPrincipal principal: AccountPrincipal,
     ): List<TaskApplicationResponse> =
-        service.listForCustomer(taskId, currentUserId(principal))
+        service.listForCustomer(taskId, principal.userId)
 
     @PutMapping("/tasks/{taskId}/applications/{applicationId}/selection")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun select(
         @PathVariable("taskId") taskId: Long,
         @PathVariable("applicationId") applicationId: Long,
-        principal: Principal,
+        @AuthenticationPrincipal principal: AccountPrincipal,
     ) {
-        service.select(taskId, applicationId, currentUserId(principal))
+        service.select(taskId, applicationId, principal.userId)
     }
 
     @PutMapping("/tasks/{taskId}/applications/{applicationId}/withdrawal")
@@ -54,24 +53,21 @@ class TaskApplicationController(
     fun withdraw(
         @PathVariable taskId: Long,
         @PathVariable applicationId: Long,
-        principal: Principal,
+        @AuthenticationPrincipal principal: AccountPrincipal,
     ) {
-        service.withdraw(taskId, applicationId, currentUserId(principal))
+        service.withdraw(taskId, applicationId, principal.userId)
     }
 
     @GetMapping("/applications/mine")
-    fun mine(principal: Principal): List<MyTaskApplicationResponse> =
-        service.listMine(currentUserId(principal), selectedOnly = false)
+    fun mine(@AuthenticationPrincipal principal: AccountPrincipal): List<MyTaskApplicationResponse> =
+        service.listMine(principal.userId, selectedOnly = false)
 
     @GetMapping("/orders/mine")
-    fun orders(principal: Principal): List<MyTaskApplicationResponse> =
-        service.listMine(currentUserId(principal), selectedOnly = true)
+    fun orders(@AuthenticationPrincipal principal: AccountPrincipal): List<MyTaskApplicationResponse> =
+        service.listMine(principal.userId, selectedOnly = true)
 
     @ExceptionHandler(ResponseStatusException::class)
     fun handleError(error: ResponseStatusException): ProblemDetail =
         error.body
 
-    private fun currentUserId(principal: Principal): Long =
-        users.findByEmail(principal.name)?.id
-            ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED)
 }
