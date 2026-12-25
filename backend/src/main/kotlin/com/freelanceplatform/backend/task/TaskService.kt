@@ -2,13 +2,18 @@ package com.freelanceplatform.backend.task
 
 import com.freelanceplatform.backend.account.UserRepository
 import com.freelanceplatform.backend.account.UserRole
+import com.freelanceplatform.backend.agreement.AgreementRepository
 import com.freelanceplatform.backend.application.TaskApplicationRepository
+import com.freelanceplatform.backend.application.TaskApplicationService
+import com.freelanceplatform.backend.message.ConversationRepository
 import com.freelanceplatform.backend.order.OrderEventKind
 import com.freelanceplatform.backend.order.OrderRepository
 import java.time.Instant
 import org.springframework.data.repository.findByIdOrNull
+import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import org.springframework.web.server.ResponseStatusException
 
 @Service
 class TaskService(
@@ -16,6 +21,9 @@ class TaskService(
     private val taskRepository: TaskRepository,
     private val applications: TaskApplicationRepository,
     private val orders: OrderRepository,
+    private val applicationService: TaskApplicationService,
+    private val conversations: ConversationRepository,
+    private val agreements: AgreementRepository,
 ) {
     @Transactional
     fun createDraft(
@@ -76,6 +84,24 @@ class TaskService(
             it.status != TaskStatus.DRAFT && (it.publicationVersion > 0 || it.customerId == viewerId)
         }
             ?: throw TaskNotFoundException()
+
+    @Transactional(readOnly = true)
+    fun getTaskDetails(taskId: Long, userId: Long): TaskDetailsResponse {
+        val user = userRepository.findByIdOrNull(userId) ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED)
+        val task = getPublishedTask(taskId, userId)
+        return TaskDetailsResponse(
+            task = describeTasks(listOf(task)).single(),
+            isOwner = task.customerId == userId,
+            applicationState = if (user.role == UserRole.FREELANCER) {
+                applicationService.stateForFreelancer(task, userId)
+            } else {
+                null
+            },
+            canEdit = task.customerId == userId && canEdit(task),
+            conversationId = conversations.findForTask(taskId, userId),
+            hasAgreement = agreements.isParticipant(taskId, userId),
+        )
+    }
 
     fun canEdit(task: Task): Boolean =
         task.status == TaskStatus.OPEN && !applications.hasApplications(checkNotNull(task.id))

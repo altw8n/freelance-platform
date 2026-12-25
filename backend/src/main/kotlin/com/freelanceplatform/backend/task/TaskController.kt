@@ -1,11 +1,6 @@
 package com.freelanceplatform.backend.task
 
 import com.freelanceplatform.backend.account.AccountPrincipal
-import com.freelanceplatform.backend.account.UserRepository
-import com.freelanceplatform.backend.account.UserRole
-import com.freelanceplatform.backend.agreement.AgreementRepository
-import com.freelanceplatform.backend.application.TaskApplicationService
-import com.freelanceplatform.backend.message.ConversationRepository
 import org.springframework.http.HttpStatus
 import org.springframework.http.ProblemDetail
 import org.springframework.security.core.annotation.AuthenticationPrincipal
@@ -19,16 +14,11 @@ import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
-import org.springframework.web.server.ResponseStatusException
 
 @RestController
 @RequestMapping("/api/tasks")
 class TaskController(
     private val taskService: TaskService,
-    private val userRepository: UserRepository,
-    private val applicationService: TaskApplicationService,
-    private val conversations: ConversationRepository,
-    private val agreements: AgreementRepository,
 ) {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
@@ -75,23 +65,8 @@ class TaskController(
         taskService.getEditableTask(id, principal.userId).toResponse()
 
     @GetMapping("/{id}")
-    fun getPublishedTask(@PathVariable("id") taskId: Long, @AuthenticationPrincipal principal: AccountPrincipal): TaskDetailsResponse {
-        val user = userRepository.findById(principal.userId).orElseThrow { ResponseStatusException(HttpStatus.UNAUTHORIZED) }
-        val userId = principal.userId
-        val task = taskService.getPublishedTask(taskId, userId)
-        return TaskDetailsResponse(
-            task = taskService.describeTasks(listOf(task)).single(),
-            isOwner = task.customerId == userId,
-            applicationState = if (user.role == UserRole.FREELANCER) {
-                applicationService.stateForFreelancer(task, userId)
-            } else {
-                null
-            },
-            canEdit = task.customerId == userId && taskService.canEdit(task),
-            conversationId = conversations.findForTask(taskId, userId),
-            hasAgreement = agreements.isParticipant(taskId, userId),
-        )
-    }
+    fun getPublishedTask(@PathVariable("id") taskId: Long, @AuthenticationPrincipal principal: AccountPrincipal): TaskDetailsResponse =
+        taskService.getTaskDetails(taskId, principal.userId)
 
     @GetMapping("/mine")
     fun listMyTasks(@AuthenticationPrincipal principal: AccountPrincipal): List<TaskResponse> =

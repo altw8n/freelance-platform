@@ -4,6 +4,7 @@ import com.freelanceplatform.backend.PostgresTestConfiguration
 import com.freelanceplatform.backend.account.User
 import com.freelanceplatform.backend.account.UserRepository
 import com.freelanceplatform.backend.account.UserRole
+import com.freelanceplatform.backend.application.TaskApplicationState
 import jakarta.persistence.EntityManager
 import jakarta.persistence.PersistenceContext
 import org.junit.jupiter.api.Test
@@ -16,6 +17,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 @SpringBootTest
 @Import(PostgresTestConfiguration::class)
@@ -27,6 +30,42 @@ class TaskPublicationIntegrationTest @Autowired constructor(
 ) {
     @PersistenceContext
     private lateinit var entityManager: EntityManager
+
+    @Test
+    fun `task details reflect the viewer and hide drafts`() {
+        val customerId = createCustomer()
+        val otherCustomerId = createCustomer()
+        val freelancerId = assertNotNull(userRepository.saveAndFlush(
+            User("test-${UUID.randomUUID()}@example.test", "test-hash", UserRole.FREELANCER),
+        ).id)
+        val taskId = createDraft(customerId)
+
+        assertFailsWith<TaskNotFoundException> { taskService.getTaskDetails(taskId, customerId) }
+        taskService.publishTask(taskId, customerId)
+        entityManager.flush()
+        entityManager.clear()
+
+        val owner = taskService.getTaskDetails(taskId, customerId)
+        assertEquals(taskId, owner.task.id)
+        assertEquals(0L, owner.task.applicationCount)
+        assertTrue(owner.isOwner)
+        assertTrue(owner.canEdit)
+        assertNull(owner.applicationState)
+        assertNull(owner.conversationId)
+        assertFalse(owner.hasAgreement)
+
+        val customer = taskService.getTaskDetails(taskId, otherCustomerId)
+        assertFalse(customer.isOwner)
+        assertFalse(customer.canEdit)
+        assertNull(customer.applicationState)
+
+        val freelancer = taskService.getTaskDetails(taskId, freelancerId)
+        assertFalse(freelancer.isOwner)
+        assertFalse(freelancer.canEdit)
+        assertEquals(TaskApplicationState.PROFILE_REQUIRED, freelancer.applicationState)
+        assertNull(freelancer.conversationId)
+        assertFalse(freelancer.hasAgreement)
+    }
 
     @Test
     fun `draft appears in feed after publication`() {
