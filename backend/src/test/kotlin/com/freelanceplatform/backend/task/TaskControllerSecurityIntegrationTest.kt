@@ -13,14 +13,17 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.context.annotation.Import
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.mock.web.MockHttpSession
+import org.springframework.http.MediaType
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken
 import org.springframework.security.core.context.SecurityContextHolder
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 import org.springframework.transaction.annotation.Transactional
 import kotlin.test.assertNotNull
+import tools.jackson.databind.ObjectMapper
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -31,6 +34,7 @@ class TaskControllerSecurityIntegrationTest @Autowired constructor(
     private val users: UserRepository,
     private val tasks: TaskService,
     private val jdbc: JdbcTemplate,
+    private val mapper: ObjectMapper,
 ) {
     @Test
     fun `only the authenticated owner can edit a draft`() {
@@ -51,6 +55,21 @@ class TaskControllerSecurityIntegrationTest @Autowired constructor(
         jdbc.update("UPDATE users SET credential_version = credential_version + 1 WHERE id = ?", user.id)
 
         mvc.perform(get("/api/tasks/mine").session(session)).andExpect(status().isUnauthorized)
+    }
+
+    @Test
+    fun `AI requests require a customer and validate the idea`() {
+        val anonymous = MockHttpSession()
+        val freelancer = session(users.saveAndFlush(User("test-${UUID.randomUUID()}@example.test", "test-hash", UserRole.FREELANCER)))
+        val customer = session(customer())
+        listOf(anonymous to 401, freelancer to 403, customer to 400).forEach { (session, expected) ->
+            val csrf = mvc.perform(get("/api/accounts/csrf").session(session)).andReturn().response.contentAsString
+            val token = mapper.readTree(csrf)
+            mvc.perform(post("/api/ai/task-questions").session(session)
+                .header(token.path("headerName").asString(), token.path("token").asString())
+                .contentType(MediaType.APPLICATION_JSON).content("""{"idea":""}"""))
+                .andExpect(status().`is`(expected))
+        }
     }
 
     private fun customer(): User = users.saveAndFlush(

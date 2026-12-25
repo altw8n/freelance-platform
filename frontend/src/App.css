@@ -492,6 +492,17 @@
 
 .task-editor-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(15rem, 20rem); align-items: start; gap: clamp(2rem, 5vw, 4rem); margin-top: 1.8rem; }
 .task-editor-form { max-width: 52rem; }
+.ai-assistant { margin-block: .4rem 1rem; border: 1px solid var(--line); border-radius: .85rem; background: var(--surface-soft); }
+.ai-assistant summary { padding: 1rem 1.1rem; color: var(--text); font-weight: 700; cursor: pointer; }
+.ai-assistant summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.ai-assistant-content, .ai-questions, .ai-result { display: grid; gap: .75rem; min-width: 0; }
+.ai-assistant-content { padding: 0 1.1rem 1.1rem; }
+.ai-assistant-content label { font-weight: 600; }
+.ai-assistant-content textarea { width: 100%; resize: vertical; }
+.ai-assistant-content button { justify-self: start; }
+.ai-questions, .ai-result { padding-top: 1rem; border-top: 1px solid var(--line); }
+.ai-questions h3 { margin: 0; font-size: 1rem; }
+.ai-assistant-content p { margin: 0; }
 .task-editor-aside, .inbox-aside, .conversation-context { position: sticky; top: 6rem; padding: 1.4rem; border: 1px solid var(--line); border-radius: .85rem; background: #10161d; }
 .task-editor-aside h2, .inbox-aside h2, .conversation-context h2 { margin-block: .75rem; font-size: 1.2rem; }
 .task-editor-aside > p:not(.eyebrow), .inbox-aside > p, .conversation-context > p { color: var(--secondary-text); font-size: .9rem; }

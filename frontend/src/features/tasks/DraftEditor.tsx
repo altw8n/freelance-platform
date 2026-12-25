@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useBlocker, useLocation, useNavigate, useParams } from 'react-router'
 import { ApiError } from '../../api'
+import { AiDraftAssistant } from './AiDraftAssistant'
 import {
   categoryLabels, experienceLabels, loadEditableTask, pricingLabels, publishTask, saveDraft, taskErrorMessage,
   type PricingType, type Task, type TaskBudget, type TaskOptions,
@@ -221,6 +222,10 @@ export function DraftEditor({ draft }: { draft?: Task }) {
           aria-describedby="task-title-hint" placeholder="Например, Telegram-бот для записи клиентов"
           onChange={(event) => update('title', event.target.value)} />
         <p id="task-title-hint" className="field-note">Для публикации от 8 до 120 символов.</p>
+        <AiDraftAssistant initialIdea={fields.description || fields.title} disabled={pending !== null || stale} onApply={(text) => {
+          if (fields.description.trim() && !window.confirm('Заменить текущее описание предложенным черновиком?')) return
+          update('description', text)
+        }} />
         <label htmlFor="task-description">Описание</label>
         <p id="description-hint" className="field-note">
           Расскажите, что нужно сделать, какой результат ожидаете, какие материалы уже есть и какие ограничения важны.

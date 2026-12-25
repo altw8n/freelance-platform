@@ -15,6 +15,9 @@ spring:
       "mail.smtp.writetimeout": 5000
 
 app:
+  ai:
+    ollama-url: ${AI_OLLAMA_URL:http://127.0.0.1:11434}
+    model: ${AI_OLLAMA_MODEL:qwen3:4b-instruct}
   reports:
     hourly-limit: ${REPORT_HOURLY_LIMIT:5}
   messages:

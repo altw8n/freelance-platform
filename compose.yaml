@@ -22,6 +22,8 @@ services:
       MAIL_HOST: mailpit
       MAIL_PORT: 1025
       EMAIL_VERIFICATION_REQUIRED: ${EMAIL_VERIFICATION_REQUIRED:-false}
+      AI_OLLAMA_URL: http://ollama:11434
+      AI_OLLAMA_MODEL: qwen3:4b-instruct
     ports:
       - "127.0.0.1:8080:8080"
     depends_on:
@@ -29,6 +31,12 @@ services:
         condition: service_healthy
       mailpit:
         condition: service_started
+
+  ollama:
+    image: ollama/ollama:latest
+    profiles: [ai]
+    volumes:
+      - ollama-data:/root/.ollama
 
   mailpit:
     image: axllent/mailpit
@@ -55,3 +63,4 @@ services:
 
 volumes:
   postgres-data:
+  ollama-data:
