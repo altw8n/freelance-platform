@@ -233,6 +233,13 @@ class TaskApplicationIntegrationTest @Autowired constructor(
         val audit = reports.detail(operator, report.id)
         assertEquals("Закрытая заметка.", audit.operatorNotes)
         assertEquals(listOf(ModerationKind.REPORT_UPDATED, ModerationKind.REVIEW_HIDDEN), audit.actions.map { it.kind })
+
+        reports.update(operator, report.id, UpdateReportRequest(1, ReportStatus.IN_REVIEW))
+        val reopened = reports.detail(operator, report.id)
+        assertEquals(2, reopened.revision)
+        assertEquals(ReportStatus.IN_REVIEW, reopened.report.status)
+        assertNull(reopened.report.response)
+        assertNull(reopened.operatorNotes)
     }
 
     private fun user(role: UserRole): Long =

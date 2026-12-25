@@ -66,8 +66,8 @@ jobs:
         run: docker compose up --build -d
       - name: Check frontend and API
         run: |
-          curl --fail --silent --show-error --retry 60 --retry-delay 2 --retry-connrefused http://127.0.0.1:5173/ -o /dev/null
-          curl --fail --silent --show-error --retry 60 --retry-delay 2 --retry-connrefused http://127.0.0.1:5173/api/accounts/csrf -o /dev/null
+          curl --fail --silent --show-error --retry 60 --retry-delay 2 --retry-all-errors --retry-max-time 120 --max-time 5 http://127.0.0.1:5173/ -o /dev/null
+          curl --fail --silent --show-error --retry 60 --retry-delay 2 --retry-all-errors --retry-max-time 120 --max-time 5 http://127.0.0.1:5173/api/accounts/csrf -o /dev/null
       - name: Show logs on failure
         if: failure()
         run: docker compose logs --no-color

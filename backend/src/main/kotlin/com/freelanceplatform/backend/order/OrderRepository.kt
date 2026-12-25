@@ -1,159 +1,145 @@
 package com.freelanceplatform.backend.order
 
 import com.freelanceplatform.backend.account.UserRole
-import java.sql.ResultSet
-import java.sql.Types
-import java.time.OffsetDateTime
+import com.freelanceplatform.backend.common.JpaNativeQueries
+import com.freelanceplatform.backend.common.instantOrNull
+import com.freelanceplatform.backend.common.int
+import com.freelanceplatform.backend.common.long
+import com.freelanceplatform.backend.common.longOrNull
+import com.freelanceplatform.backend.common.string
+import jakarta.persistence.Column
+import jakarta.persistence.Entity
+import jakarta.persistence.EntityManager
+import jakarta.persistence.EnumType
+import jakarta.persistence.Enumerated
+import jakarta.persistence.GeneratedValue
+import jakarta.persistence.GenerationType
+import jakarta.persistence.Id
+import jakarta.persistence.Table
+import jakarta.persistence.Tuple
 import java.util.UUID
-import kotlin.jvm.optionals.getOrNull
-import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Repository
 
+@Entity
+@Table(name = "order_submissions")
+class OrderSubmissionEntity(
+    @field:Column(name = "attempt_id") val attemptId: Long,
+    @field:Column(name = "terms_version_id") val termsVersionId: Long,
+    @field:Column(name = "author_id") val authorId: Long,
+    @field:Column(name = "client_request_id") val clientRequestId: UUID,
+    val description: String,
+    @field:Column(name = "result_url") val resultUrl: String?,
+) {
+    @field:Id @field:GeneratedValue(strategy = GenerationType.IDENTITY)
+    var id: Long? = null
+        protected set
+}
+
+@Entity
+@Table(name = "order_review_decisions")
+class OrderReviewDecisionEntity(
+    @field:Id @field:Column(name = "submission_id") val submissionId: Long,
+    @field:Column(name = "author_id") val authorId: Long,
+    @field:Enumerated(EnumType.STRING) val decision: ReviewDecision,
+    val reason: String?,
+)
+
+@Entity
+@Table(name = "order_cancellation_requests")
+class OrderCancellationEntity(
+    @field:Column(name = "attempt_id") val attemptId: Long,
+    @field:Column(name = "initiator_id") val initiatorId: Long,
+    @field:Column(name = "client_request_id") val clientRequestId: UUID,
+    val reason: String,
+) {
+    @field:Id @field:GeneratedValue(strategy = GenerationType.IDENTITY)
+    var id: Long? = null
+        protected set
+}
+
+@Entity
+@Table(name = "order_events")
+class OrderEventEntity(
+    @field:Column(name = "task_id") val taskId: Long,
+    @field:Column(name = "attempt_id") val attemptId: Long?,
+    @field:Column(name = "actor_id") val actorId: Long,
+    @field:Enumerated(EnumType.STRING) val kind: OrderEventKind,
+) {
+    @field:Id @field:GeneratedValue(strategy = GenerationType.IDENTITY)
+    var id: Long? = null
+        protected set
+}
+
 @Repository
-class OrderRepository(private val jdbc: JdbcClient) {
+class OrderRepository(private val sql: JpaNativeQueries, private val entityManager: EntityManager) {
     private val submissionsQuery = """
         SELECT s.*, v.version_number, r.decision, r.reason AS review_reason, r.created_at AS reviewed_at
-        FROM order_submissions s
-        JOIN terms_versions v ON v.id = s.terms_version_id
-        LEFT JOIN order_review_decisions r ON r.submission_id = s.id
-        WHERE s.attempt_id = :attemptId
+        FROM order_submissions s JOIN terms_versions v ON v.id = s.terms_version_id
+        LEFT JOIN order_review_decisions r ON r.submission_id = s.id WHERE s.attempt_id = :attemptId
     """.trimIndent()
 
     fun submissions(attemptId: Long): List<OrderSubmission> =
-        jdbc.sql("$submissionsQuery ORDER BY s.id DESC").param("attemptId", attemptId)
-            .query { row, _ -> row.submission() }.list()
-
+        sql.rows("$submissionsQuery ORDER BY s.id DESC", mapOf("attemptId" to attemptId)).map { it.submission() }
     fun latestSubmission(attemptId: Long): Long? =
-        jdbc.sql("SELECT id FROM order_submissions WHERE attempt_id = :attemptId ORDER BY id DESC LIMIT 1")
-            .param("attemptId", attemptId).query(Long::class.javaObjectType).optional().getOrNull()
-
+        (sql.scalar("SELECT id FROM order_submissions WHERE attempt_id = :attemptId ORDER BY id DESC LIMIT 1", mapOf("attemptId" to attemptId)) as Number?)?.toLong()
     fun submission(attemptId: Long, submissionId: Long): OrderSubmission? =
-        jdbc.sql("$submissionsQuery AND s.id = :id").param("attemptId", attemptId).param("id", submissionId)
-            .query { row, _ -> row.submission() }.optional().getOrNull()
-
+        sql.rows("$submissionsQuery AND s.id = :id", mapOf("attemptId" to attemptId, "id" to submissionId)).singleOrNull()?.submission()
     fun submittedWithKey(attemptId: Long, key: UUID): OrderSubmission? =
-        jdbc.sql("$submissionsQuery AND s.client_request_id = :key").param("attemptId", attemptId).param("key", key)
-            .query { row, _ -> row.submission() }.optional().getOrNull()
+        sql.rows("$submissionsQuery AND s.client_request_id = :key", mapOf("attemptId" to attemptId, "key" to key)).singleOrNull()?.submission()
 
-    fun submit(attemptId: Long, actorId: Long, request: SubmitResultRequest): Long =
-        jdbc.sql(
-            """
-            INSERT INTO order_submissions (attempt_id, terms_version_id, author_id, client_request_id, description, result_url)
-            VALUES (:attemptId, :versionId, :actorId, :key, :description, :url) RETURNING id
-            """.trimIndent(),
-        ).param("attemptId", attemptId).param("versionId", request.expectedTermsVersionId)
-            .param("actorId", actorId).param("key", request.clientRequestId).param("description", request.description)
-            .param("url", request.resultUrl, Types.VARCHAR).query(Long::class.javaObjectType).single()
-
+    fun submit(attemptId: Long, actorId: Long, request: SubmitResultRequest): Long {
+        val submission = OrderSubmissionEntity(attemptId, request.expectedTermsVersionId, actorId, request.clientRequestId, request.description, request.resultUrl)
+        entityManager.persist(submission)
+        return checkNotNull(submission.id)
+    }
     fun review(submissionId: Long, actorId: Long, decision: ReviewDecision, reason: String?) {
-        jdbc.sql(
-            """
-            INSERT INTO order_review_decisions (submission_id, author_id, decision, reason)
-            VALUES (:submissionId, :actorId, :decision, :reason)
-            """.trimIndent(),
-        ).param("submissionId", submissionId).param("actorId", actorId).param("decision", decision.name)
-            .param("reason", reason, Types.VARCHAR).update()
+        entityManager.persist(OrderReviewDecisionEntity(submissionId, actorId, decision, reason))
     }
-
     fun hasPendingCancellation(attemptId: Long): Boolean =
-        jdbc.sql("SELECT EXISTS (SELECT 1 FROM order_cancellation_requests WHERE attempt_id = :id AND status = 'PENDING')")
-            .param("id", attemptId).query(Boolean::class.javaObjectType).single()
-
+        sql.scalar("SELECT EXISTS (SELECT 1 FROM order_cancellation_requests WHERE attempt_id = :id AND status = 'PENDING')", mapOf("id" to attemptId)) as Boolean
     fun cancellations(attemptId: Long, customerId: Long): List<CancellationRequest> =
-        jdbc.sql("SELECT * FROM order_cancellation_requests WHERE attempt_id = :id ORDER BY id DESC")
-            .param("id", attemptId).query { row, _ -> row.cancellation(customerId) }.list()
-
+        sql.rows("SELECT * FROM order_cancellation_requests WHERE attempt_id = :id ORDER BY id DESC", mapOf("id" to attemptId)).map { it.cancellation(customerId) }
     fun cancellation(attemptId: Long, id: Long): StoredCancellation? =
-        jdbc.sql("SELECT * FROM order_cancellation_requests WHERE attempt_id = :attemptId AND id = :id")
-            .param("attemptId", attemptId).param("id", id).query { row, _ -> row.storedCancellation() }.optional().getOrNull()
-
+        sql.rows("SELECT * FROM order_cancellation_requests WHERE attempt_id = :attemptId AND id = :id", mapOf("attemptId" to attemptId, "id" to id)).singleOrNull()?.storedCancellation()
     fun cancellationWithKey(attemptId: Long, actorId: Long, key: UUID): StoredCancellation? =
-        jdbc.sql(
-            """
-            SELECT * FROM order_cancellation_requests
-            WHERE attempt_id = :attemptId AND initiator_id = :actorId AND client_request_id = :key
-            """.trimIndent(),
-        ).param("attemptId", attemptId).param("actorId", actorId).param("key", key)
-            .query { row, _ -> row.storedCancellation() }.optional().getOrNull()
-
-    fun requestCancellation(attemptId: Long, actorId: Long, key: UUID, reason: String): Long =
-        jdbc.sql(
-            """
-            INSERT INTO order_cancellation_requests (attempt_id, initiator_id, client_request_id, reason)
-            VALUES (:attemptId, :actorId, :key, :reason) RETURNING id
-            """.trimIndent(),
-        ).param("attemptId", attemptId).param("actorId", actorId).param("key", key).param("reason", reason)
-            .query(Long::class.javaObjectType).single()
-
+        sql.rows("SELECT * FROM order_cancellation_requests WHERE attempt_id = :attemptId AND initiator_id = :actorId AND client_request_id = :key", mapOf("attemptId" to attemptId, "actorId" to actorId, "key" to key)).singleOrNull()?.storedCancellation()
+    fun requestCancellation(attemptId: Long, actorId: Long, key: UUID, reason: String): Long {
+        val cancellation = OrderCancellationEntity(attemptId, actorId, key, reason)
+        entityManager.persist(cancellation)
+        return checkNotNull(cancellation.id)
+    }
     fun decideCancellation(id: Long, actorId: Long, status: CancellationStatus) {
-        jdbc.sql(
-            """
-            UPDATE order_cancellation_requests SET status = :status, decided_at = clock_timestamp(), decided_by = :actorId
-            WHERE id = :id AND status = 'PENDING'
-            """.trimIndent(),
-        ).param("id", id).param("actorId", actorId).param("status", status.name).update()
+        sql.update("UPDATE order_cancellation_requests SET status = :status, decided_at = clock_timestamp(), decided_by = :actorId WHERE id = :id AND status = 'PENDING'", mapOf("id" to id, "actorId" to actorId, "status" to status.name))
     }
-
     fun record(taskId: Long, attemptId: Long?, actorId: Long, kind: OrderEventKind) {
-        jdbc.sql(
-            "INSERT INTO order_events (task_id, attempt_id, actor_id, kind) VALUES (:taskId, :attemptId, :actorId, :kind)",
-        ).param("taskId", taskId).param("attemptId", attemptId, Types.BIGINT)
-            .param("actorId", actorId).param("kind", kind.name).update()
+        entityManager.persist(OrderEventEntity(taskId, attemptId, actorId, kind))
+    }
+    fun history(taskId: Long, customerId: Long, actorId: Long): List<OrderEvent> = sql.rows(
+        """SELECT e.* FROM order_events e LEFT JOIN agreement_attempts ag ON ag.id = e.attempt_id
+           LEFT JOIN task_applications a ON a.id = ag.application_id WHERE e.task_id = :taskId AND
+           (:actorId = :customerId OR a.freelancer_id = :actorId OR e.kind = 'PUBLISHED')
+           ORDER BY e.created_at DESC, e.id DESC""",
+        mapOf("taskId" to taskId, "customerId" to customerId, "actorId" to actorId),
+    ).map {
+        OrderEvent(it.long("id"), OrderEventKind.valueOf(checkNotNull(it.string("kind"))),
+            if (it.long("actor_id") == customerId) UserRole.CUSTOMER else UserRole.FREELANCER, checkNotNull(it.instantOrNull("created_at")))
     }
 
-    fun history(taskId: Long, customerId: Long, actorId: Long): List<OrderEvent> =
-        jdbc.sql(
-            """
-            SELECT e.* FROM order_events e
-            LEFT JOIN agreement_attempts ag ON ag.id = e.attempt_id
-            LEFT JOIN task_applications a ON a.id = ag.application_id
-            WHERE e.task_id = :taskId AND (
-                :actorId = :customerId OR a.freelancer_id = :actorId OR e.kind = 'PUBLISHED'
-            )
-            ORDER BY e.created_at DESC, e.id DESC
-            """.trimIndent(),
-        ).param("taskId", taskId).param("customerId", customerId).param("actorId", actorId)
-            .query { row, _ ->
-                OrderEvent(
-                    row.getLong("id"), OrderEventKind.valueOf(row.getString("kind")),
-                    if (row.getLong("actor_id") == customerId) UserRole.CUSTOMER else UserRole.FREELANCER,
-                    checkNotNull(row.instant("created_at")),
-                )
-            }.list()
-
-    private fun ResultSet.submission() = OrderSubmission(
-        id = getLong("id"),
-        termsVersionId = getLong("terms_version_id"),
-        termsVersionNumber = getInt("version_number"),
-        description = getString("description"),
-        resultUrl = getString("result_url"),
-        createdAt = checkNotNull(instant("created_at")),
-        review = getString("decision")?.let {
-            ResultReview(ReviewDecision.valueOf(it), getString("review_reason"), checkNotNull(instant("reviewed_at")))
+    private fun Tuple.submission() = OrderSubmission(
+        long("id"), long("terms_version_id"), int("version_number"), checkNotNull(string("description")), string("result_url"),
+        checkNotNull(instantOrNull("created_at")), string("decision")?.let {
+            ResultReview(ReviewDecision.valueOf(it), string("review_reason"), checkNotNull(instantOrNull("reviewed_at")))
         },
     )
-
-    private fun ResultSet.cancellation(customerId: Long) = CancellationRequest(
-        id = getLong("id"),
-        initiatedBy = if (getLong("initiator_id") == customerId) UserRole.CUSTOMER else UserRole.FREELANCER,
-        reason = getString("reason"),
-        status = CancellationStatus.valueOf(getString("status")),
-        createdAt = checkNotNull(instant("created_at")),
-        decidedAt = instant("decided_at"),
+    private fun Tuple.cancellation(customerId: Long) = CancellationRequest(
+        long("id"), if (long("initiator_id") == customerId) UserRole.CUSTOMER else UserRole.FREELANCER,
+        checkNotNull(string("reason")), CancellationStatus.valueOf(checkNotNull(string("status"))),
+        checkNotNull(instantOrNull("created_at")), instantOrNull("decided_at"),
     )
-
-    private fun ResultSet.storedCancellation() = StoredCancellation(
-        getLong("id"), getLong("initiator_id"), getString("reason"),
-        CancellationStatus.valueOf(getString("status")), getObject("decided_by", Long::class.javaObjectType),
+    private fun Tuple.storedCancellation() = StoredCancellation(
+        long("id"), long("initiator_id"), checkNotNull(string("reason")),
+        CancellationStatus.valueOf(checkNotNull(string("status"))), longOrNull("decided_by"),
     )
-
-    private fun ResultSet.instant(name: String) = getObject(name, OffsetDateTime::class.java)?.toInstant()
 }
 
-data class StoredCancellation(
-    val id: Long,
-    val initiatorId: Long,
-    val reason: String,
-    val status: CancellationStatus,
-    val decidedBy: Long?,
-)
+data class StoredCancellation(val id: Long, val initiatorId: Long, val reason: String, val status: CancellationStatus, val decidedBy: Long?)
