@@ -1,17 +1,20 @@
 package com.freelanceplatform.backend.task
 
+import com.freelanceplatform.backend.PostgresTestConfiguration
 import java.util.UUID
 import javax.sql.DataSource
 import org.flywaydb.core.Flyway
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.context.annotation.Import
 import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.jdbc.core.JdbcTemplate
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
 @SpringBootTest
+@Import(PostgresTestConfiguration::class)
 class TaskLifecycleMigrationIntegrationTest @Autowired constructor(
     private val dataSource: DataSource,
     private val database: JdbcTemplate,

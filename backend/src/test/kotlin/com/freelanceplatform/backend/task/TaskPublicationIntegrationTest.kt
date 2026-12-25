@@ -1,5 +1,6 @@
 package com.freelanceplatform.backend.task
 
+import com.freelanceplatform.backend.PostgresTestConfiguration
 import com.freelanceplatform.backend.account.User
 import com.freelanceplatform.backend.account.UserRepository
 import com.freelanceplatform.backend.account.UserRole
@@ -8,6 +9,7 @@ import jakarta.persistence.PersistenceContext
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.context.annotation.Import
 import org.springframework.transaction.annotation.Transactional
 import java.util.UUID
 import kotlin.test.assertEquals
@@ -16,6 +18,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 
 @SpringBootTest
+@Import(PostgresTestConfiguration::class)
 @Transactional
 class TaskPublicationIntegrationTest @Autowired constructor(
     private val userRepository: UserRepository,

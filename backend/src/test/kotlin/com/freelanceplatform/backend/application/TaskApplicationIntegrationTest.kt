@@ -1,5 +1,6 @@
 package com.freelanceplatform.backend.application
 
+import com.freelanceplatform.backend.PostgresTestConfiguration
 import com.freelanceplatform.backend.account.User
 import com.freelanceplatform.backend.account.UserRepository
 import com.freelanceplatform.backend.account.UserRole
@@ -36,12 +37,14 @@ import kotlin.test.assertNull
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.context.annotation.Import
 import org.springframework.http.HttpStatus
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.web.server.ResponseStatusException
 
 @SpringBootTest
+@Import(PostgresTestConfiguration::class)
 @Transactional
 class TaskApplicationIntegrationTest @Autowired constructor(
     private val users: UserRepository,

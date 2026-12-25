@@ -14,24 +14,6 @@ jobs:
     name: Backend
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    services:
-      postgres:
-        image: postgres:17
-        env:
-          POSTGRES_DB: freelance
-          POSTGRES_USER: freelance
-          POSTGRES_PASSWORD: ci_password
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U freelance -d freelance"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 12
-    env:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://localhost:5432/freelance
-      SPRING_DATASOURCE_USERNAME: freelance
-      SPRING_DATASOURCE_PASSWORD: ci_password
     defaults:
       run:
         working-directory: backend
