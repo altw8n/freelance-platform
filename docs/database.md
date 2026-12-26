@@ -2,6 +2,8 @@
 
 Диаграмма отражает прикладные таблицы после миграций Flyway V1–V16. В блоках показаны ключи и основные поля. Полный состав колонок, индексов и ограничений задан в [SQL-миграциях](../backend/src/main/resources/db/migration).
 
+Таблицы `reports`, `report_operators` и `moderation_actions` сохранены историческими миграциями для совместимости существующих баз; приложение MVP их не использует.
+
 ```mermaid
 erDiagram
     users ||--o| freelancer_profiles : "профиль"

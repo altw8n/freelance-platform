@@ -12,8 +12,6 @@ import { ConversationListPage } from './features/messages/ConversationListPage'
 import { ConversationPage } from './features/messages/ConversationPage'
 import { AgreementPage } from './features/agreements/AgreementPage'
 import { OrderWorkflowPage } from './features/orders/OrderWorkflowPage'
-import { NewReportPage, ReportsPage } from './features/reports/ReportPages'
-import { OperatorReportPage } from './features/reports/OperatorReportPage'
 import { DraftEditor, EditDraftPage } from './features/tasks/DraftEditor'
 import { MyApplicationsPage } from './features/tasks/MyApplicationsPage'
 import { TaskDetailsPage } from './features/tasks/TaskDetailsPage'
@@ -109,11 +107,7 @@ export default function App() {
         {isFreelancer && <Route path="/profile" element={<ProfilePage userId={account.id} />} />}
         {isFreelancer && <Route path="/applications/mine" element={<MyApplicationsPage key="applications" orders={false} />} />}
         {isFreelancer && <Route path="/orders/mine" element={<MyApplicationsPage key="orders" orders />} />}
-        <Route path="/freelancers/:id" element={<PublicProfilePage viewerId={account.id} />} />
-        <Route path="/reports/mine" element={<ReportsPage sent={state?.reportSent === true} />} />
-        <Route path="/reports/new" element={<NewReportPage />} />
-        {account.isOperator && <Route path="/operator/reports" element={<ReportsPage operator />} />}
-        {account.isOperator && <Route path="/operator/reports/:id" element={<OperatorReportPage />} />}
+        <Route path="/freelancers/:id" element={<PublicProfilePage />} />
         <Route path="/messages" element={<ConversationListPage />} />
         <Route path="/messages/:id" element={<ConversationPage />} />
         <Route path="*" element={<Navigate to="/tasks" replace />} />

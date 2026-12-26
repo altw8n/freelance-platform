@@ -1,8 +1,6 @@
 import { useState, type FormEvent } from 'react'
-import { Link } from 'react-router'
 import { eventDate, type OrderWorkflow } from '../orders/ordersApi'
 import type { RunOrderAction } from '../orders/ResultPanel'
-import { reportLink } from '../reports/reportsApi'
 import { publishReview } from './reviewsApi'
 
 export function OrderReviewPanel({ taskId, workflow, pending, run }: {
@@ -32,9 +30,8 @@ export function OrderReviewPanel({ taskId, workflow, pending, run }: {
       {saved ? (
         <div className="order-record">
           <p><strong>{saved.review.rating} из 5</strong> · {eventDate(saved.review.createdAt)}</p>
-          {!saved.visible && <p className="field-note">Отзыв скрыт оператором и больше не учитывается в рейтинге.</p>}
+          {!saved.visible && <p className="field-note">Отзыв скрыт и больше не учитывается в рейтинге.</p>}
           <p className="task-description">{saved.review.comment}</p>
-          <Link to={reportLink('REVIEW', saved.review.id)}>Пожаловаться на отзыв</Link>
         </div>
       ) : workflow.myRole === 'CUSTOMER' ? (
         <form className="field-layout editor-form" onSubmit={(event) => void submit(event)} aria-busy={pending}>

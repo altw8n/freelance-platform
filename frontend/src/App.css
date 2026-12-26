@@ -284,13 +284,6 @@
 .order-review h2 { margin-bottom: 0.6rem; }
 .order-feedback { margin-block: 0.75rem; }
 
-/* Reports and operator workspace */
-.report-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: 0.8rem; margin-block: 1.25rem; }
-.report-links { margin-block: 0.75rem; }
-.message-report { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-block: 0.75rem; }
-.operator-report, .report-entry { padding-block: 1rem; border-bottom: 1px solid var(--line); }
-.operator-report h2, .report-entry h2 { margin-bottom: 0.5rem; }
-.operator-report > p, .report-entry > p { margin-top: 0.4rem; color: var(--secondary-text); }
 
 /* Public landing */
 .landing-page { min-height: 100vh; }
@@ -447,7 +440,6 @@
 .session-email { max-width: 13rem; }
 .workspace { width: min(100% - 2 * var(--page-gutter), 88rem); padding-block: clamp(2.4rem, 5vw, 4.7rem); }
 .workspace-narrow { max-width: 58rem; }
-.workspace.task-details, .workspace.agreements-page, .workspace.order-page, .workspace.operator-page { max-width: 84rem; }
 .workspace > .page-heading { align-items: flex-start; margin-bottom: 2.3rem; }
 .page-heading h1 { margin-top: .35rem; }
 
@@ -535,7 +527,6 @@
 .conversation-heading { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .45rem 1.5rem; padding-block: 1.4rem; margin: 0; border-bottom: 1px solid var(--line); }
 .conversation-heading h1 { grid-column: 1; grid-row: 1; font-size: 1.7rem; }
 .conversation-heading > a { grid-column: 1; grid-row: 2; }
-.conversation-heading .report-links { grid-column: 2; grid-row: 1 / span 2; }
 .conversation-workspace { display: grid; grid-template-columns: minmax(0, 1fr) 17rem; align-items: start; gap: 2rem; margin-top: 1.5rem; }
 .conversation-thread { min-width: 0; }
 .conversation-context { top: 5.5rem; }
@@ -576,12 +567,6 @@
 .work-list .task-item > .task-budget { grid-column: 2; grid-row: 2; text-align: right; }
 .work-list .task-item > a, .work-list .task-item > details, .work-list .task-item > div { grid-column: 1 / -1; }
 .work-list .task-item > a { width: fit-content; }
-.reports-page { max-width: 78rem; }
-.operator-page .report-filters { max-width: 55rem; padding: 1rem; border: 1px solid var(--line); border-radius: .75rem; background: #10161d; }
-.reports-page .order-section { max-width: 72rem; }
-.operator-page .order-history > li { padding-block: 1.2rem; }
-.operator-page .operator-report { padding: 1.2rem; margin-block: .6rem; border: 1px solid var(--line); border-radius: .75rem; background: #10161d; }
-.operator-page .operator-report > strong { font-size: 1rem; }
 .profile-public-page { max-width: 78rem; }
 .public-profile-intro { display: grid; grid-template-columns: minmax(0, 1fr) minmax(14rem, 19rem); align-items: end; gap: 2rem; padding-block: 1.5rem 2rem; border-bottom: 1px solid var(--line); }
 .public-profile-intro h1 { margin-top: .5rem; }
@@ -607,7 +592,6 @@
   .profile-editor-main .editor-form { grid-template-columns: minmax(0, 1fr); }
   .profile-editor-main .editor-form > label, .profile-editor-main .editor-form > input, .profile-editor-main .editor-form > textarea, .profile-editor-main .editor-form > .profile-skills, .profile-editor-main .editor-form > .form-actions, .profile-editor-main .editor-form > p, .profile-editor-main .editor-form > ul { grid-column: auto; }
   .conversation-heading { grid-template-columns: minmax(0, 1fr); }
-  .conversation-heading .report-links { grid-column: 1; grid-row: auto; }
   .conversation-transcript { height: 58dvh; min-height: 20rem; }
   .agreement-terms { grid-template-columns: minmax(0, 1fr); }
   .mine-tasks-page .task-groups { grid-template-columns: minmax(0, 1fr); }

@@ -18,8 +18,6 @@ app:
   ai:
     ollama-url: ${AI_OLLAMA_URL:http://127.0.0.1:11434}
     model: ${AI_OLLAMA_MODEL:qwen3:4b-instruct}
-  reports:
-    hourly-limit: ${REPORT_HOURLY_LIMIT:5}
   messages:
     rate-limit-count: ${MESSAGE_RATE_LIMIT_COUNT:30}
     rate-limit-window-seconds: ${MESSAGE_RATE_LIMIT_WINDOW_SECONDS:60}

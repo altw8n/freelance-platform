@@ -1,7 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router'
 import { eventDate } from '../orders/ordersApi'
-import { reportLink } from '../reports/reportsApi'
 import { getProfileReviews, type ProfileReviews } from './reviewsApi'
 
 const ratingFormat = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 })
@@ -48,7 +46,6 @@ export function ProfileReviewsPanel({ id }: { id: string }) {
                 <strong>Заказчик на платформе · {item.rating} из 5</strong>
                 <p className="field-note">{eventDate(item.createdAt)}</p>
                 <p className="task-description">{item.comment}</p>
-                <Link to={reportLink('REVIEW', item.id)}>Пожаловаться на отзыв</Link>
               </li>
             ))}
           </ul>

@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { ApiError } from '../../api'
 import { messageError, openConversation } from '../messages/messagesApi'
-import { reportLink } from '../reports/reportsApi'
 import {
   applicationErrorMessage, applicationStateLabel, getTaskDetails, listApplications,
   proposalDate, proposalDuration, proposalPrice, selectApplication, sendApplication,
@@ -95,7 +94,6 @@ function TaskDetailsContent({ id, freelancerId }: { id: string; freelancerId?: n
         <ApplicationForm id={id} initialPricing={task.budget.pricingType} version={task.publicationVersion}
           freelancerId={freelancerId} onConflict={refresh} />
       )}
-      <p><Link to={reportLink('TASK', task.id)}>Подать обращение по задаче</Link></p>
       </aside>
       </div>
     </main>

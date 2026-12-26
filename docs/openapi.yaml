@@ -22,7 +22,6 @@ tags:
 - name: Соглашения
 - name: Заказы
 - name: Отзывы
-- name: Обращения
 - name: ИИ-помощник
 paths:
   /api/accounts/csrf:
@@ -1441,216 +1440,6 @@ paths:
           $ref: '#/components/responses/Error401'
         '404':
           $ref: '#/components/responses/Error404'
-  /api/reports/mine:
-    get:
-      tags:
-      - Обращения
-      operationId: listMyReports
-      summary: Получить свои обращения
-      parameters:
-      - name: before
-        in: query
-        schema:
-          type: integer
-          format: int64
-      responses:
-        '200':
-          description: Успешный ответ
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ReportPage'
-        '400':
-          $ref: '#/components/responses/Error400'
-        '401':
-          $ref: '#/components/responses/Error401'
-  /api/reports:
-    post:
-      tags:
-      - Обращения
-      operationId: createReport
-      summary: Создать обращение
-      parameters:
-      - $ref: '#/components/parameters/CsrfToken'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/CreateReportRequest'
-      responses:
-        '201':
-          description: Запись создана
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ReportResponse'
-        '400':
-          $ref: '#/components/responses/Error400'
-        '401':
-          $ref: '#/components/responses/Error401'
-        '403':
-          $ref: '#/components/responses/Error403'
-        '404':
-          $ref: '#/components/responses/Error404'
-        '429':
-          $ref: '#/components/responses/Error429'
-  /api/operator/reports:
-    get:
-      tags:
-      - Обращения
-      operationId: listReportQueue
-      summary: Получить очередь обращений
-      description: 'Доступ: оператор.'
-      parameters:
-      - name: status
-        in: query
-        schema:
-          $ref: '#/components/schemas/ReportStatus'
-      - name: category
-        in: query
-        schema:
-          $ref: '#/components/schemas/ReportCategory'
-      - name: before
-        in: query
-        schema:
-          type: integer
-          format: int64
-      responses:
-        '200':
-          description: Успешный ответ
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ReportPage'
-        '400':
-          $ref: '#/components/responses/Error400'
-        '401':
-          $ref: '#/components/responses/Error401'
-        '403':
-          $ref: '#/components/responses/Error403'
-  /api/operator/reports/{id}:
-    get:
-      tags:
-      - Обращения
-      operationId: getReport
-      summary: Получить обращение и историю модерации
-      description: 'Доступ: оператор.'
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: integer
-          format: int64
-      responses:
-        '200':
-          description: Успешный ответ
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/OperatorReport'
-        '401':
-          $ref: '#/components/responses/Error401'
-        '403':
-          $ref: '#/components/responses/Error403'
-        '404':
-          $ref: '#/components/responses/Error404'
-    put:
-      tags:
-      - Обращения
-      operationId: updateReport
-      summary: Обновить обращение
-      description: 'Доступ: оператор.'
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: integer
-          format: int64
-      - $ref: '#/components/parameters/CsrfToken'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/UpdateReportRequest'
-      responses:
-        '204':
-          description: Операция выполнена
-        '400':
-          $ref: '#/components/responses/Error400'
-        '401':
-          $ref: '#/components/responses/Error401'
-        '403':
-          $ref: '#/components/responses/Error403'
-        '404':
-          $ref: '#/components/responses/Error404'
-        '409':
-          $ref: '#/components/responses/Error409'
-  /api/operator/reports/{id}/context:
-    post:
-      tags:
-      - Обращения
-      operationId: getReportContext
-      summary: Получить контекст переписки для обращения
-      description: 'Доступ: оператор.'
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: integer
-          format: int64
-      - $ref: '#/components/parameters/CsrfToken'
-      responses:
-        '200':
-          description: Успешный ответ
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/ReportContextMessage'
-        '401':
-          $ref: '#/components/responses/Error401'
-        '403':
-          $ref: '#/components/responses/Error403'
-        '404':
-          $ref: '#/components/responses/Error404'
-  /api/operator/reports/{id}/hide-review:
-    put:
-      tags:
-      - Обращения
-      operationId: hideReview
-      summary: Скрыть отзыв по обращению
-      description: 'Доступ: оператор.'
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: integer
-          format: int64
-      - $ref: '#/components/parameters/CsrfToken'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/HideReviewRequest'
-      responses:
-        '204':
-          description: Операция выполнена
-        '400':
-          $ref: '#/components/responses/Error400'
-        '401':
-          $ref: '#/components/responses/Error401'
-        '403':
-          $ref: '#/components/responses/Error403'
-        '404':
-          $ref: '#/components/responses/Error404'
   /api/ai/task-questions:
     post:
       tags:
@@ -1951,23 +1740,6 @@ components:
           anyOf:
           - type: string
           - type: 'null'
-    CreateReportRequest:
-      type: object
-      required:
-      - targetType
-      - targetId
-      - category
-      - description
-      properties:
-        targetType:
-          $ref: '#/components/schemas/ReportTargetType'
-        targetId:
-          type: integer
-          format: int64
-        category:
-          $ref: '#/components/schemas/ReportCategory'
-        description:
-          type: string
     CreateReviewRequest:
       type: object
       required:
@@ -2167,13 +1939,6 @@ components:
           type: array
           items:
             type: string
-    HideReviewRequest:
-      type: object
-      required:
-      - reason
-      properties:
-        reason:
-          type: string
     LoginForm:
       type: object
       required:
@@ -2216,36 +1981,6 @@ components:
         createdAt:
           type: string
           format: date-time
-    ModerationAction:
-      type: object
-      required:
-      - id
-      - operatorId
-      - kind
-      - detail
-      - createdAt
-      properties:
-        id:
-          type: integer
-          format: int64
-        operatorId:
-          type: integer
-          format: int64
-        kind:
-          $ref: '#/components/schemas/ModerationKind'
-        detail:
-          anyOf:
-          - type: string
-          - type: 'null'
-        createdAt:
-          type: string
-          format: date-time
-    ModerationKind:
-      type: string
-      enum:
-      - REPORT_UPDATED
-      - CONTEXT_VIEWED
-      - REVIEW_HIDDEN
     MyTaskApplicationResponse:
       type: object
       required:
@@ -2300,37 +2035,6 @@ components:
           - type: integer
             format: int64
           - type: 'null'
-    OperatorReport:
-      type: object
-      required:
-      - report
-      - revision
-      - operatorNotes
-      - review
-      - task
-      - actions
-      properties:
-        report:
-          $ref: '#/components/schemas/ReportResponse'
-        revision:
-          type: integer
-          format: int32
-        operatorNotes:
-          anyOf:
-          - type: string
-          - type: 'null'
-        review:
-          anyOf:
-          - $ref: '#/components/schemas/OrderReview'
-          - type: 'null'
-        task:
-          anyOf:
-          - $ref: '#/components/schemas/ReportedTask'
-          - type: 'null'
-        actions:
-          type: array
-          items:
-            $ref: '#/components/schemas/ModerationAction'
     OrderActionId:
       type: object
       required:
@@ -2717,114 +2421,6 @@ components:
           $ref: '#/components/schemas/UserRole'
         emailVerificationRequired:
           type: boolean
-    ReportCategory:
-      type: string
-      enum:
-      - ABUSE
-      - SPAM
-      - MISLEADING
-      - OTHER
-    ReportContextMessage:
-      type: object
-      required:
-      - id
-      - author
-      - body
-      - createdAt
-      - reported
-      properties:
-        id:
-          type: integer
-          format: int64
-        author:
-          $ref: '#/components/schemas/UserRole'
-        body:
-          type: string
-        createdAt:
-          type: string
-          format: date-time
-        reported:
-          type: boolean
-    ReportPage:
-      type: object
-      required:
-      - items
-      - nextBefore
-      properties:
-        items:
-          type: array
-          items:
-            $ref: '#/components/schemas/ReportResponse'
-        nextBefore:
-          anyOf:
-          - type: integer
-            format: int64
-          - type: 'null'
-    ReportResponse:
-      type: object
-      required:
-      - id
-      - targetType
-      - targetId
-      - category
-      - description
-      - status
-      - response
-      - createdAt
-      - updatedAt
-      properties:
-        id:
-          type: integer
-          format: int64
-        targetType:
-          $ref: '#/components/schemas/ReportTargetType'
-        targetId:
-          type: integer
-          format: int64
-        category:
-          $ref: '#/components/schemas/ReportCategory'
-        description:
-          type: string
-        status:
-          $ref: '#/components/schemas/ReportStatus'
-        response:
-          anyOf:
-          - type: string
-          - type: 'null'
-        createdAt:
-          type: string
-          format: date-time
-        updatedAt:
-          type: string
-          format: date-time
-    ReportStatus:
-      type: string
-      enum:
-      - OPEN
-      - IN_REVIEW
-      - CLOSED
-    ReportTargetType:
-      type: string
-      enum:
-      - TASK
-      - CONVERSATION
-      - MESSAGE
-      - REVIEW
-      - USER
-    ReportedTask:
-      type: object
-      required:
-      - title
-      - description
-      properties:
-        title:
-          anyOf:
-          - type: string
-          - type: 'null'
-        description:
-          anyOf:
-          - type: string
-          - type: 'null'
     RequestCancellation:
       type: object
       required:
@@ -2899,7 +2495,6 @@ components:
       - id
       - email
       - role
-      - isOperator
       properties:
         id:
           type: integer
@@ -2909,8 +2504,6 @@ components:
           format: email
         role:
           $ref: '#/components/schemas/UserRole'
-        isOperator:
-          type: boolean
     SubmitResultRequest:
       type: object
       required:
@@ -3266,25 +2859,6 @@ components:
           anyOf:
           - type: string
             format: date-time
-          - type: 'null'
-    UpdateReportRequest:
-      type: object
-      required:
-      - expectedRevision
-      - status
-      properties:
-        expectedRevision:
-          type: integer
-          format: int32
-        status:
-          $ref: '#/components/schemas/ReportStatus'
-        response:
-          anyOf:
-          - type: string
-          - type: 'null'
-        operatorNotes:
-          anyOf:
-          - type: string
           - type: 'null'
     UpdateTaskRequest:
       type: object

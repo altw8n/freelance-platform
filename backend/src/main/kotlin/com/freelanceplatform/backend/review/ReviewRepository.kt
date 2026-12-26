@@ -11,7 +11,6 @@ import java.time.Instant
 import org.hibernate.annotations.Generated
 import org.springframework.data.domain.PageRequest
 import org.springframework.data.jpa.repository.JpaRepository
-import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
 import org.springframework.stereotype.Repository
 
@@ -59,16 +58,11 @@ interface ReviewJpaRepository : JpaRepository<ReviewEntity, Long> {
 
     fun countByFreelancerIdAndHiddenAtIsNull(freelancerId: Long): Long
 
-    @Modifying(flushAutomatically = true, clearAutomatically = true)
-    @Query(value = "UPDATE order_reviews SET hidden_at = clock_timestamp(), hidden_by = :operatorId WHERE id = :id AND hidden_at IS NULL", nativeQuery = true)
-    fun hideVisible(id: Long, operatorId: Long): Int
 }
 
 @Repository
 class ReviewRepository(private val reviews: ReviewJpaRepository) {
     fun findForTask(taskId: Long): OrderReview? = reviews.findByTaskId(taskId)?.orderReview()
-
-    fun find(id: Long): OrderReview? = reviews.findById(id).orElse(null)?.orderReview()
 
     fun insert(taskId: Long, attemptId: Long, authorId: Long, freelancerId: Long, rating: Int, comment: String): OrderReview =
         reviews.saveAndFlush(ReviewEntity(taskId, attemptId, authorId, freelancerId, rating, comment)).orderReview()
@@ -83,5 +77,4 @@ class ReviewRepository(private val reviews: ReviewJpaRepository) {
         return ProfileReviews(average, count, page, if (rows.size > limit) page.last().id else null)
     }
 
-    fun hide(id: Long, operatorId: Long): Boolean = reviews.hideVisible(id, operatorId) == 1
 }

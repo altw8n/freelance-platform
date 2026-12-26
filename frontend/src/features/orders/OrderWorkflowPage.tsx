@@ -3,7 +3,6 @@ import { Link, useParams } from 'react-router'
 import { ApiError } from '../../api'
 import { roleNames } from '../account/accountApi'
 import { OrderReviewPanel } from '../reviews/OrderReviewPanel'
-import { reportLink } from '../reports/reportsApi'
 import { taskStatusLabel } from '../tasks/tasksApi'
 import { CancellationPanel } from './CancellationPanel'
 import { ResultPanel } from './ResultPanel'
@@ -96,7 +95,6 @@ function OrderWorkflowContent({ taskId }: { taskId: string }) {
             <div className="form-actions">
               <Link to={`/tasks/${taskId}/terms`}>Условия заказа</Link>
               {workflow.conversationId !== null && <Link to={`/messages/${workflow.conversationId}`}>Открыть диалог</Link>}
-              <Link to={reportLink('TASK', taskId)}>Подать обращение</Link>
             </div>
           )}
           {blocked && <p className="notice"><a href="#cancellation">Открыт запрос отмены</a>. Пока он открыт, сдача и приёмка недоступны.</p>}

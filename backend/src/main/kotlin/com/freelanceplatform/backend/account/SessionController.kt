@@ -1,6 +1,5 @@
 package com.freelanceplatform.backend.account
 
-import com.freelanceplatform.backend.report.ReportRepository
 import org.springframework.http.HttpStatus
 import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.security.web.csrf.CsrfToken
@@ -13,7 +12,6 @@ import org.springframework.web.server.ResponseStatusException
 @RequestMapping("/api/accounts")
 class SessionController(
     private val userRepository: UserRepository,
-    private val operators: ReportRepository,
 ) {
     @GetMapping("/me")
     fun me(@AuthenticationPrincipal principal: AccountPrincipal): SessionUser {
@@ -24,7 +22,6 @@ class SessionController(
             id = id,
             email = user.email,
             role = user.role,
-            isOperator = operators.isOperator(id),
         )
     }
 
@@ -32,4 +29,4 @@ class SessionController(
     fun csrf(token: CsrfToken): CsrfToken = token
 }
 
-data class SessionUser(val id: Long, val email: String, val role: UserRole, val isOperator: Boolean)
+data class SessionUser(val id: Long, val email: String, val role: UserRole)

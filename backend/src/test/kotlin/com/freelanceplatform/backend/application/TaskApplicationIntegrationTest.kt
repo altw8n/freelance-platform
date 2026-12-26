@@ -13,14 +13,6 @@ import com.freelanceplatform.backend.order.RequestCancellation
 import com.freelanceplatform.backend.order.ReviewDecision
 import com.freelanceplatform.backend.order.ReviewResultRequest
 import com.freelanceplatform.backend.order.SubmitResultRequest
-import com.freelanceplatform.backend.report.CreateReportRequest
-import com.freelanceplatform.backend.report.HideReviewRequest
-import com.freelanceplatform.backend.report.ModerationKind
-import com.freelanceplatform.backend.report.ReportCategory
-import com.freelanceplatform.backend.report.ReportService
-import com.freelanceplatform.backend.report.ReportStatus
-import com.freelanceplatform.backend.report.ReportTargetType
-import com.freelanceplatform.backend.report.UpdateReportRequest
 import com.freelanceplatform.backend.review.CreateReviewRequest
 import com.freelanceplatform.backend.review.ReviewService
 import com.freelanceplatform.backend.task.PricingType
@@ -53,7 +45,6 @@ class TaskApplicationIntegrationTest @Autowired constructor(
     private val agreements: AgreementService,
     private val orders: OrderService,
     private val reviews: ReviewService,
-    private val reports: ReportService,
     private val database: JdbcTemplate,
     private val entityManager: EntityManager,
 ) {
@@ -211,35 +202,7 @@ class TaskApplicationIntegrationTest @Autowired constructor(
         val review = reviews.create(taskId, owner, reviewInput)
         assertEquals(review, reviews.create(taskId, owner, reviewInput))
         assertEquals(1L, reviews.profile(freelancer, null, 20).count)
-        val report = reports.create(freelancer, CreateReportRequest(
-            ReportTargetType.REVIEW, review.review.id, ReportCategory.OTHER, "Прошу проверить отзыв.",
-        ))
-        assertEquals(emptyList(), reports.mine(owner, null).items)
-        assertEquals(HttpStatus.FORBIDDEN, assertFailsWith<ResponseStatusException> {
-            reports.detail(owner, report.id)
-        }.statusCode)
-        val operator = user(UserRole.CUSTOMER)
-        database.update("INSERT INTO report_operators (user_id) VALUES (?)", operator)
-        reports.hideReview(operator, report.id, HideReviewRequest("Нарушение правил публикации."))
-        reports.update(operator, report.id, UpdateReportRequest(
-            0, ReportStatus.CLOSED, "Отзыв скрыт.", "Закрытая заметка.",
-        ))
-        val rating = reviews.profile(freelancer, null, 20)
-        assertEquals(0L, rating.count)
-        assertNull(rating.average)
-        assertEquals(false, orders.workflow(taskId, freelancer).review?.visible)
-        val closed = reports.mine(freelancer, null).items.single()
-        assertEquals("Отзыв скрыт.", closed.response)
-        val audit = reports.detail(operator, report.id)
-        assertEquals("Закрытая заметка.", audit.operatorNotes)
-        assertEquals(listOf(ModerationKind.REPORT_UPDATED, ModerationKind.REVIEW_HIDDEN), audit.actions.map { it.kind })
 
-        reports.update(operator, report.id, UpdateReportRequest(1, ReportStatus.IN_REVIEW))
-        val reopened = reports.detail(operator, report.id)
-        assertEquals(2, reopened.revision)
-        assertEquals(ReportStatus.IN_REVIEW, reopened.report.status)
-        assertNull(reopened.report.response)
-        assertNull(reopened.operatorNotes)
     }
 
     private fun user(role: UserRole): Long =

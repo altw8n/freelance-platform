@@ -6,7 +6,6 @@ export type Account = {
   id: number
   email: string
   role: AccountRole
-  isOperator: boolean
 }
 
 export const roleNames: Record<AccountRole, string> = {

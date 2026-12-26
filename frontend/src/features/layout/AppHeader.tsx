@@ -35,8 +35,6 @@ export function AppHeader({ account, signingOut, onSignOut }: Props) {
           {isFreelancer && <NavLink to="/applications/mine" onClick={closeMenu}>Мои отклики</NavLink>}
           {isFreelancer && <NavLink to="/orders/mine" onClick={closeMenu}>Мои заказы</NavLink>}
           <NavLink to="/messages" onClick={closeMenu}>Сообщения</NavLink>
-          <NavLink to="/reports/mine" onClick={closeMenu}>Обращения</NavLink>
-          {account.isOperator && <NavLink to="/operator/reports" onClick={closeMenu}>Модерация</NavLink>}
           {isFreelancer && <NavLink to="/profile" onClick={closeMenu}>Профиль</NavLink>}
         </nav>
         <div className="session-controls">

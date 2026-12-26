@@ -1,16 +1,15 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
-import { reportLink } from '../reports/reportsApi'
 import { ProfileReviewsPanel } from '../reviews/ProfileReviewsPanel'
 import { ProjectSummary } from './PortfolioEditor'
 import { loadPublicProfile, profileErrorMessage, type PublicProfile } from './profileApi'
 
-export function PublicProfilePage({ viewerId }: { viewerId: number }) {
+export function PublicProfilePage() {
   const { id } = useParams()
-  return id ? <ProfileContent key={id} id={id} own={id === String(viewerId)} /> : null
+  return id ? <ProfileContent key={id} id={id} /> : null
 }
 
-function ProfileContent({ id, own }: { id: string; own: boolean }) {
+function ProfileContent({ id }: { id: string }) {
   const [search] = useSearchParams()
   const [data, setData] = useState<PublicProfile>()
   const [error, setError] = useState('')
@@ -73,7 +72,7 @@ function ProfileContent({ id, own }: { id: string; own: boolean }) {
             )}
           </section>
           </div><aside className="public-profile-rail"><ProfileReviewsPanel id={id} />
-          {!own && <p><Link to={reportLink('USER', id)}>Пожаловаться на профиль</Link></p>}</aside></div>
+          </aside></div>
         </>
       )}
     </main>
