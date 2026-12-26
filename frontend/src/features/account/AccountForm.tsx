@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router'
 import { ApiError } from '../../api'
 import { register, signIn, type Account, type AccountRole } from './accountApi'
 import { signInReturn } from './signInReturn'
+import { BrandLogo } from '../layout/BrandLogo'
 
 type Props = {
   mode: 'login' | 'register'
@@ -70,6 +71,7 @@ export function AccountForm({ mode, onSignIn }: Props) {
   return (
     <main className="account-page">
       <section className="account-panel">
+        <BrandLogo className="account-brand" />
         <h1>{isRegistration ? 'Создать аккаунт' : 'Вход в аккаунт'}</h1>
         {!isRegistration && location.state?.afterRegistration && !errorMessage && (
           <p className="notice" role="status">Аккаунт создан. Войдите с вашим паролем.</p>

@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { Link, NavLink } from 'react-router'
+import { NavLink } from 'react-router'
+import { BrandLogo } from './BrandLogo'
 import { roleNames, type Account } from '../account/accountApi'
 
 type Props = {
@@ -17,9 +18,7 @@ export function AppHeader({ account, signingOut, onSignOut }: Props) {
   return (
     <header className="app-header">
       <div className="app-header-inner">
-        <Link className="brand-mark-link" to="/" aria-label="На главную">
-          <span className="brand-mark" aria-hidden="true" />
-        </Link>
+        <BrandLogo to="/tasks" />
         <button
           className="nav-toggle"
           type="button"

@@ -17,16 +17,11 @@
   margin-inline: auto;
 }
 
-.brand-mark-link {
-  display: grid;
-  width: 2.5rem;
-  height: 2.5rem;
-  place-items: center;
-  border-radius: 0.6rem;
-}
-
-.brand-mark-link:hover { background: var(--surface-raised); }
-.brand-mark { display: block; width: 0.65rem; height: 0.65rem; border: 2px solid var(--accent); border-radius: 50%; }
+.app-brand { display: block; flex: 0 0 auto; width: 130px; line-height: 0; }
+.app-brand img { display: block; width: 100%; filter: grayscale(1) invert(1) brightness(1.7); mix-blend-mode: screen; }
+.app-brand:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.account-brand { width: 150px; margin: 0 0 1.5rem; }
+.status-brand { margin: 0 0 1.5rem; }
 
 .app-navigation, .public-navigation, .public-account-links, .session-controls {
   display: flex;
@@ -608,3 +603,5 @@
   .feed-page .task-item .task-description, .feed-page .task-item .field-note { grid-column: 1; }
   .inbox-aside { display: none; }
 }
+
+@media (max-width: 700px) { .app-header .app-brand { width: 110px; } }

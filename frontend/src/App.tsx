@@ -5,6 +5,7 @@ import { AccountForm } from './features/account/AccountForm'
 import { getCurrentAccount, signOut, type Account } from './features/account/accountApi'
 import { signInReturn } from './features/account/signInReturn'
 import { AppHeader } from './features/layout/AppHeader'
+import { BrandLogo } from './features/layout/BrandLogo'
 import { LandingPage } from './features/landing/LandingPage'
 import { ProfilePage } from './features/profile/ProfilePage'
 import { PublicProfilePage } from './features/profile/PublicProfilePage'
@@ -60,6 +61,7 @@ export default function App() {
     if (pathname === '/') return <LandingPage />
     return (
       <main className="workspace workspace-narrow">
+        <BrandLogo className="status-brand" />
         <h1>Не удалось подключиться</h1>
         <p>Проверьте, работает ли сервер, и попробуйте ещё раз.</p>
         <button type="button" onClick={() => {
@@ -72,7 +74,7 @@ export default function App() {
 
   if (account === undefined) {
     if (pathname === '/') return <LandingPage />
-    return <main className="workspace" role="status">Проверяем сессию…</main>
+    return <main className="workspace"><BrandLogo className="status-brand" /><p role="status">Проверяем сессию…</p></main>
   }
 
   if (account === null) {

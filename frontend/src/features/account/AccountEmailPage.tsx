@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router'
 import { ApiError } from '../../api'
 import { confirmAccountLink, requestAccountLink, type AccountLinkPurpose } from './accountApi'
 import { signInReturn } from './signInReturn'
+import { BrandLogo } from '../layout/BrandLogo'
 
 export function AccountEmailRequestPage({ purpose }: { purpose: AccountLinkPurpose }) {
   const { state } = useLocation()
@@ -116,6 +117,7 @@ function EmailPanel({ title, children }: { title: string; children: ReactNode })
   return (
     <main className="account-page">
       <section className="account-panel">
+        <BrandLogo className="account-brand" />
         <h1>{title}</h1>
         {children}
       </section>

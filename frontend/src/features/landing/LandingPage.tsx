@@ -1,101 +1,80 @@
+import { useState } from 'react'
 import { Link } from 'react-router'
+import logo from './assets/opus-logo.png'
+import { leftHand, rightHand } from './hands'
+import './landing.css'
 
-function RoleFlow({ items }: { items: string[] }) {
-  return (
-    <ol className="role-flow" aria-label="Основные действия">
-      {items.map((item) => <li key={item}>{item}</li>)}
-    </ol>
-  )
+const actions = [
+  { title: 'Разместить задачу', role: 'CUSTOMER' },
+  { title: 'Найти проект', role: 'FREELANCER' },
+] as const
+
+function Actions() {
+  return <div className="opus-actions">{actions.map(({ title, role }) => (
+    <Link className="opus-action" key={role} to={`/register?role=${role}`}>
+      {title}<span aria-hidden="true">↗</span>
+    </Link>
+  ))}</div>
+}
+
+function Hands() {
+  const [paused, setPaused] = useState(false)
+  return <div className={`opus-artwork${paused ? ' is-paused' : ''}`}>
+    <div className="opus-hands" aria-hidden="true">
+      <pre className="opus-hand opus-hand-left">{leftHand}</pre>
+      <pre className="opus-hand opus-hand-right">{rightHand}</pre>
+      <span className="opus-spark" />
+    </div>
+    <button className="opus-motion-control" type="button" onClick={() => setPaused(!paused)} aria-pressed={paused}>
+      {paused ? 'Продолжить анимацию' : 'Пауза анимации'}
+    </button>
+  </div>
 }
 
 export function LandingPage() {
-  return (
-    <div className="landing-page">
-      <header className="public-header">
-        <div className="public-header-inner">
-          <Link className="brand-mark-link" to="/" aria-label="На главную">
-            <span className="brand-mark" aria-hidden="true" />
-          </Link>
-          <nav className="public-navigation" aria-label="На этой странице">
-            <a href="#how-it-works">Как это работает</a>
-            <a href="#for-whom">Участникам</a>
-          </nav>
-          <div className="public-account-links">
-            <Link className="public-login" to="/login">Войти</Link>
-            <Link className="button button-primary" to="/register">Создать аккаунт</Link>
-          </div>
-        </div>
+  return <div className="opus-landing">
+    <main>
+    <section className="opus-hero" aria-labelledby="opus-title">
+      <header className="opus-header">
+        <Link className="opus-logo" to="/" aria-label="Opus — на главную"><img src={logo} alt="" /></Link>
+        <nav className="opus-nav" aria-label="Основная навигация">
+          <a href="#how-it-works">Как это работает</a>
+          <Link to="/login">Войти <span aria-hidden="true">↗</span></Link>
+        </nav>
       </header>
+      <div className="opus-hero-main">
+        <div className="opus-hero-copy">
+          <h1 id="opus-title">Платформа для<br className="opus-desktop-break" /> цифровых задач</h1>
+          <Actions />
+        </div>
+        <Hands />
+      </div>
+      <a className="opus-scroll" href="#for-whom">Узнать больше <span aria-hidden="true">↓</span></a>
+    </section>
 
-      <main>
-        <section className="landing-hero" aria-labelledby="landing-title">
-          <div className="landing-intro">
-            <h1 id="landing-title">Заказчики и исполнители цифровых задач</h1>
-            <p>Заказчик описывает работу и выбирает предложение. Исполнитель показывает свои проекты и откликается на задачи.</p>
-          </div>
-
-          <div className="role-split">
-            <section className="role-panel role-panel-customer" aria-labelledby="customer-title">
-              <h2 id="customer-title">Заказчику — найти исполнителя</h2>
-              <p className="role-description">Опишите задачу, получите отклики, сравните кандидатов и выберите специалиста.</p>
-              <RoleFlow items={['Задача', 'Отклики', 'Выбор']} />
-              <Link className="button button-primary role-action" to="/register?role=CUSTOMER">Разместить задачу</Link>
-              <p className="role-login">Уже есть аккаунт? <Link to="/login">Войти</Link></p>
-            </section>
-
-            <section className="role-panel role-panel-freelancer" aria-labelledby="freelancer-title">
-              <h2 id="freelancer-title">Исполнителю — найти проект</h2>
-              <p className="role-description">Заполните профиль и портфолио, изучайте задачи и отправляйте свои предложения.</p>
-              <RoleFlow items={['Профиль', 'Лента задач', 'Отклик']} />
-              <Link className="button button-primary role-action" to="/register?role=FREELANCER">Создать профиль</Link>
-              <p className="role-login">Уже есть аккаунт? <Link to="/login">Войти</Link></p>
-            </section>
-          </div>
-        </section>
-
-        <section className="landing-process" id="how-it-works" aria-labelledby="process-title">
-          <div className="section-heading">
-            <h2 id="process-title">Как проходит работа</h2>
-          </div>
-          <ol className="process-list">
-            <li><span className="process-node" aria-hidden="true" /><div><h3>Опишите задачу</h3><p>Заказчик публикует задачу с описанием и бюджетом.</p></div></li>
-            <li><span className="process-node" aria-hidden="true" /><div><h3>Сравните предложения</h3><p>Исполнители отправляют отклики с ценой, сроком и описанием своего подхода.</p></div></li>
-            <li><span className="process-node" aria-hidden="true" /><div><h3>Согласуйте условия</h3><p>Выбранный исполнитель и заказчик фиксируют объём работы и условия.</p></div></li>
-            <li><span className="process-node" aria-hidden="true" /><div><h3>Передайте результат</h3><p>Исполнитель сдаёт работу, заказчик принимает её или запрашивает исправления.</p></div></li>
-          </ol>
-        </section>
-
-        <section className="landing-audience" id="for-whom" aria-labelledby="audience-title">
-          <div className="section-heading">
-            <h2 id="audience-title">Каждый начинает со своей задачи</h2>
-          </div>
-          <div className="audience-columns">
-            <div className="audience-column">
-              <h3>Если вам нужен цифровой продукт</h3>
-              <p>Создайте задачу, посмотрите предложения и профили исполнителей, затем согласуйте условия и результат.</p>
-              <Link to="/register?role=CUSTOMER">Регистрация заказчика</Link>
-            </div>
-            <div className="audience-column">
-              <h3>Если вы готовы выполнять задачи</h3>
-              <p>Добавьте навыки и проекты в профиль. Учебные и личные работы тоже помогут показать ваш подход.</p>
-              <Link to="/register?role=FREELANCER">Регистрация исполнителя</Link>
-            </div>
-          </div>
-        </section>
-
-        <section className="landing-close" aria-labelledby="start-title">
-          <h2 id="start-title">С чего начать</h2>
-          <p>Выберите роль при регистрации. После входа откроются разделы, связанные с вашим аккаунтом.</p>
-          <div className="form-actions">
-            <Link className="button button-primary" to="/register">Создать аккаунт</Link>
-            <Link className="button button-secondary" to="/login">Войти</Link>
-          </div>
-        </section>
-      </main>
-      <footer className="public-footer">
-        <span className="brand-mark" aria-hidden="true" />
-        <span>Цифровые задачи и предложения исполнителей</span>
-      </footer>
-    </div>
-  )
+    <section className="opus-section opus-audience" id="for-whom" aria-labelledby="audience-title">
+      <div className="opus-section-heading"><span>01 / ДЛЯ КОГО</span><h2 id="audience-title">У каждой идеи<br /> есть две стороны.</h2></div>
+      <div className="opus-audience-grid">
+        <article><span className="opus-number">01</span><h3>Заказчикам</h3><p>Разместите задачу, получите отклики и выберите исполнителя, который подойдёт вашему проекту.</p><Link to="/register?role=CUSTOMER">Разместить задачу <span aria-hidden="true">↗</span></Link></article>
+        <article><span className="opus-number">02</span><h3>Исполнителям</h3><p>Заполните профиль и портфолио, находите интересные задачи и отправляйте свои предложения.</p><Link to="/register?role=FREELANCER">Найти проект <span aria-hidden="true">↗</span></Link></article>
+      </div>
+    </section>
+    <section className="opus-section opus-process" id="how-it-works" aria-labelledby="process-title">
+      <div className="opus-section-heading"><span>02 / КАК ЭТО РАБОТАЕТ</span><h2 id="process-title">От задачи<br /> к результату.</h2></div>
+      <ol className="opus-steps">
+        <li><span>01</span><h3>Задача</h3><p>Заказчик описывает и публикует задачу.</p></li>
+        <li><span>02</span><h3>Отклики</h3><p>Исполнители предлагают свои условия.</p></li>
+        <li><span>03</span><h3>Согласование условий</h3><p>Стороны обсуждают и фиксируют детали работы.</p></li>
+        <li><span>04</span><h3>Результат</h3><p>Исполнитель сдаёт работу, заказчик её принимает.</p></li>
+      </ol>
+    </section>
+    <section className="opus-close" aria-labelledby="close-title">
+      <span className="opus-eyebrow">ВАША ОЧЕРЕДЬ</span>
+      <h2 id="close-title">Начните с того,<br /> что важно вам.</h2>
+      <p>Есть задача или желание её решить? Выберите свою сторону.</p>
+      <Actions />
+    </section>
+    </main>
+    <footer className="opus-footer"><Link className="opus-logo" to="/" aria-label="Opus — на главную"><img src={logo} alt="" /></Link><span>Платформа для цифровых задач</span><a href="#opus-title">Наверх ↑</a></footer>
+  </div>
 }
