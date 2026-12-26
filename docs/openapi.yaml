@@ -1,0 +1,3317 @@
+openapi: 3.1.0
+info:
+  title: API платформы цифровых задач
+  version: 1.0.0
+  description: Для входа сначала получите токен через GET /api/accounts/csrf. Отправьте форму входа с этим токеном
+    и сохраните cookie JSESSIONID. После входа заново получите CSRF-токен. Для POST, PUT, PATCH и DELETE передавайте
+    актуальный токен в заголовке с именем из поля headerName. Контроллеры и сервисы проверяют роли, принадлежность
+    ресурсов и состояние заказа.
+servers:
+- url: http://localhost:5173
+  description: Локальный frontend с прокси /api
+- url: http://localhost:8080
+  description: Локальный backend
+security:
+- sessionCookie: []
+tags:
+- name: Аккаунты
+- name: Задачи
+- name: Отклики
+- name: Профили
+- name: Переписка
+- name: Соглашения
+- name: Заказы
+- name: Отзывы
+- name: Обращения
+- name: ИИ-помощник
+paths:
+  /api/accounts/csrf:
+    get:
+      tags:
+      - Аккаунты
+      operationId: getCsrf
+      summary: Получить токен CSRF
+      security: []
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CsrfResponse'
+  /api/accounts/register:
+    post:
+      tags:
+      - Аккаунты
+      operationId: register
+      summary: Зарегистрироваться
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '201':
+          description: Запись создана
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegistrationResponse'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '409':
+          $ref: '#/components/responses/Error409'
+  /api/accounts/login:
+    post:
+      tags:
+      - Аккаунты
+      operationId: login
+      summary: Войти и получить сессионную cookie
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/LoginForm'
+      responses:
+        '204':
+          description: Операция выполнена
+          headers:
+            Set-Cookie:
+              description: Сессионная cookie JSESSIONID при создании или смене идентификатора сессии
+              schema:
+                type: string
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+  /api/accounts/logout:
+    post:
+      tags:
+      - Аккаунты
+      operationId: logout
+      summary: Завершить сессию
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '204':
+          description: Операция выполнена
+        '403':
+          $ref: '#/components/responses/Error403'
+  /api/accounts/me:
+    get:
+      tags:
+      - Аккаунты
+      operationId: getAccount
+      summary: Получить текущий аккаунт
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionUser'
+        '401':
+          $ref: '#/components/responses/Error401'
+  /api/accounts/verification/request:
+    post:
+      tags:
+      - Аккаунты
+      operationId: verificationRequest
+      summary: Запросить письмо для подтверждения
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccountEmailRequest'
+      responses:
+        '202':
+          description: Запрос принят
+        '400':
+          $ref: '#/components/responses/Error400'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '429':
+          $ref: '#/components/responses/Error429'
+  /api/accounts/password-reset/request:
+    post:
+      tags:
+      - Аккаунты
+      operationId: passwordResetRequest
+      summary: Запросить письмо для сброса пароля
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccountEmailRequest'
+      responses:
+        '202':
+          description: Запрос принят
+        '400':
+          $ref: '#/components/responses/Error400'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '429':
+          $ref: '#/components/responses/Error429'
+  /api/accounts/verification/confirm:
+    post:
+      tags:
+      - Аккаунты
+      operationId: verificationConfirm
+      summary: Подтвердить почту
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccountEmailTokenRequest'
+      responses:
+        '204':
+          description: Операция выполнена
+        '400':
+          $ref: '#/components/responses/Error400'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '429':
+          $ref: '#/components/responses/Error429'
+  /api/accounts/password-reset/confirm:
+    post:
+      tags:
+      - Аккаунты
+      operationId: passwordResetConfirm
+      summary: Установить новый пароль
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccountEmailTokenRequest'
+      responses:
+        '204':
+          description: Операция выполнена
+        '400':
+          $ref: '#/components/responses/Error400'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '429':
+          $ref: '#/components/responses/Error429'
+  /api/tasks:
+    get:
+      tags:
+      - Задачи
+      operationId: listTasks
+      summary: Получить ленту открытых задач
+      parameters:
+      - name: q
+        in: query
+        schema:
+          type: string
+          default: ''
+      - name: category
+        in: query
+        schema:
+          $ref: '#/components/schemas/TaskCategory'
+      - name: pricingType
+        in: query
+        schema:
+          $ref: '#/components/schemas/PricingType'
+      - name: budget
+        in: query
+        schema:
+          $ref: '#/components/schemas/BudgetFilter'
+      - name: after
+        in: query
+        schema:
+          type: string
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          format: int32
+          default: 20
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskFeedResponse'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+      description: Значение nextCursor из предыдущего ответа можно передать в after без изменений.
+    post:
+      tags:
+      - Задачи
+      operationId: createDraft
+      summary: Создать черновик
+      description: 'Доступ: заказчик.'
+      parameters:
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateTaskRequest'
+      responses:
+        '201':
+          description: Запись создана
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskResponse'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+  /api/tasks/mine:
+    get:
+      tags:
+      - Задачи
+      operationId: listMyTasks
+      summary: Получить свои задачи
+      description: 'Доступ: заказчик.'
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TaskResponse'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+  /api/tasks/{id}:
+    get:
+      tags:
+      - Задачи
+      operationId: getTask
+      summary: Получить подробности задачи
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskDetailsResponse'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '404':
+          $ref: '#/components/responses/Error404'
+    patch:
+      tags:
+      - Задачи
+      operationId: updateDraft
+      summary: Изменить задачу
+      description: 'Доступ: заказчик, владелец задачи.'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateTaskRequest'
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskResponse'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+  /api/tasks/{id}/edit:
+    get:
+      tags:
+      - Задачи
+      operationId: getEditableTask
+      summary: Получить задачу для редактирования
+      description: 'Доступ: заказчик, владелец задачи.'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskResponse'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+  /api/tasks/{id}/publish:
+    post:
+      tags:
+      - Задачи
+      operationId: publishTask
+      summary: Опубликовать черновик
+      description: 'Доступ: заказчик, владелец задачи.'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskResponse'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+  /api/tasks/{taskId}/applications:
+    post:
+      tags:
+      - Отклики
+      operationId: createApplication
+      summary: Откликнуться на задачу
+      description: 'Доступ: исполнитель.'
+      parameters:
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateTaskApplicationRequest'
+      responses:
+        '201':
+          description: Запись создана
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+    get:
+      tags:
+      - Отклики
+      operationId: listApplications
+      summary: Получить отклики на свою задачу
+      description: 'Доступ: заказчик, владелец задачи.'
+      parameters:
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TaskApplicationResponse'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+  /api/tasks/{taskId}/applications/{applicationId}/selection:
+    put:
+      tags:
+      - Отклики
+      operationId: selectApplication
+      summary: Выбрать исполнителя
+      description: 'Доступ: заказчик, владелец задачи.'
+      parameters:
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: applicationId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '204':
+          description: Операция выполнена
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+  /api/tasks/{taskId}/applications/{applicationId}/withdrawal:
+    put:
+      tags:
+      - Отклики
+      operationId: withdrawApplication
+      summary: Отозвать свой отклик
+      description: 'Доступ: исполнитель.'
+      parameters:
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: applicationId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '204':
+          description: Операция выполнена
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+  /api/applications/mine:
+    get:
+      tags:
+      - Отклики
+      operationId: listMyApplications
+      summary: Получить свои отклики
+      description: 'Доступ: исполнитель.'
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MyTaskApplicationResponse'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+  /api/orders/mine:
+    get:
+      tags:
+      - Отклики
+      operationId: listMyOrders
+      summary: Получить выбранные отклики исполнителя
+      description: 'Доступ: исполнитель.'
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MyTaskApplicationResponse'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+  /api/freelancer-profiles/me:
+    get:
+      tags:
+      - Профили
+      operationId: getMyProfile
+      summary: Получить свой профиль исполнителя
+      description: 'Доступ: исполнитель.'
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FreelancerProfileResponse'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+    put:
+      tags:
+      - Профили
+      operationId: saveProfile
+      summary: Сохранить профиль исполнителя
+      description: 'Доступ: исполнитель.'
+      parameters:
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FreelancerProfileRequest'
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FreelancerProfileResponse'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+  /api/freelancer-profiles/{id}:
+    get:
+      tags:
+      - Профили
+      operationId: getProfile
+      summary: Получить профиль и портфолио исполнителя
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicFreelancerProfileResponse'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '404':
+          $ref: '#/components/responses/Error404'
+  /api/freelancer-profiles/me/projects:
+    get:
+      tags:
+      - Профили
+      operationId: listProjects
+      summary: Получить свои проекты
+      description: 'Доступ: исполнитель.'
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PortfolioProjectResponse'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+    post:
+      tags:
+      - Профили
+      operationId: createProject
+      summary: Добавить проект
+      description: 'Доступ: исполнитель.'
+      parameters:
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PortfolioProjectRequest'
+      responses:
+        '201':
+          description: Запись создана
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortfolioProjectResponse'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+  /api/freelancer-profiles/me/projects/{id}:
+    put:
+      tags:
+      - Профили
+      operationId: editProject
+      summary: Изменить свой проект
+      description: 'Доступ: исполнитель.'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PortfolioProjectRequest'
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortfolioProjectResponse'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+    delete:
+      tags:
+      - Профили
+      operationId: deleteProject
+      summary: Удалить свой проект
+      description: 'Доступ: исполнитель.'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '204':
+          description: Операция выполнена
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+  /api/tasks/{taskId}/applications/{applicationId}/conversation:
+    put:
+      tags:
+      - Переписка
+      operationId: openConversation
+      summary: Открыть переписку по отклику
+      description: 'Доступ: заказчик, владелец задачи.'
+      parameters:
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: applicationId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConversationLink'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+  /api/conversations:
+    get:
+      tags:
+      - Переписка
+      operationId: listConversations
+      summary: Получить свои переписки
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ConversationResponse'
+        '401':
+          $ref: '#/components/responses/Error401'
+  /api/conversations/{id}:
+    get:
+      tags:
+      - Переписка
+      operationId: getConversation
+      summary: Получить сведения о переписке
+      description: 'Доступ: участник переписки.'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConversationResponse'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '404':
+          $ref: '#/components/responses/Error404'
+  /api/conversations/{id}/messages:
+    get:
+      tags:
+      - Переписка
+      operationId: getMessages
+      summary: Получить историю сообщений
+      description: 'Доступ: участник переписки. Передавайте before или after для продолжения чтения; эти параметры
+        нельзя использовать одновременно.'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: before
+        in: query
+        schema:
+          type: integer
+          format: int64
+      - name: after
+        in: query
+        schema:
+          type: integer
+          format: int64
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          format: int32
+          default: 30
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessagePage'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '404':
+          $ref: '#/components/responses/Error404'
+    post:
+      tags:
+      - Переписка
+      operationId: sendMessage
+      summary: Отправить сообщение
+      description: 'Доступ: участник переписки.'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SendMessageRequest'
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '429':
+          $ref: '#/components/responses/Error429'
+  /api/tasks/{taskId}/agreements:
+    get:
+      tags:
+      - Соглашения
+      operationId: listAgreements
+      summary: Получить соглашения по задаче
+      description: 'Доступ: заказчик или участник соглашения.'
+      parameters:
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgreementList'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '404':
+          $ref: '#/components/responses/Error404'
+  /api/tasks/{taskId}/agreements/{attemptId}:
+    get:
+      tags:
+      - Соглашения
+      operationId: getAgreement
+      summary: Получить соглашение и версии условий
+      description: 'Доступ: участник соглашения.'
+      parameters:
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: attemptId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgreementDetails'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '404':
+          $ref: '#/components/responses/Error404'
+  /api/tasks/{taskId}/agreements/{attemptId}/versions:
+    post:
+      tags:
+      - Соглашения
+      operationId: proposeTerms
+      summary: Предложить новую версию условий
+      description: 'Доступ: участник соглашения.'
+      parameters:
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: attemptId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProposeTermsRequest'
+      responses:
+        '204':
+          description: Операция выполнена
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+  /api/tasks/{taskId}/agreements/{attemptId}/versions/{versionId}/acceptance:
+    put:
+      tags:
+      - Соглашения
+      operationId: acceptTerms
+      summary: Подтвердить версию условий
+      description: 'Доступ: участник соглашения.'
+      parameters:
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: attemptId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: versionId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '204':
+          description: Операция выполнена
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+    delete:
+      tags:
+      - Соглашения
+      operationId: revokeTerms
+      summary: Отозвать подтверждение условий
+      description: 'Доступ: участник соглашения.'
+      parameters:
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: attemptId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: versionId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '204':
+          description: Операция выполнена
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+  /api/tasks/{taskId}/agreements/{attemptId}/refusal:
+    post:
+      tags:
+      - Соглашения
+      operationId: refuseAgreement
+      summary: Отказаться от соглашения
+      description: 'Доступ: участник соглашения.'
+      parameters:
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: attemptId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefuseAgreementRequest'
+      responses:
+        '204':
+          description: Операция выполнена
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+  /api/tasks/{taskId}/workflow:
+    get:
+      tags:
+      - Заказы
+      operationId: getWorkflow
+      summary: Получить ход выполнения заказа
+      description: 'Доступ: заказчик или участник заказа.'
+      parameters:
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderWorkflow'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '404':
+          $ref: '#/components/responses/Error404'
+  /api/tasks/{taskId}/submissions:
+    post:
+      tags:
+      - Заказы
+      operationId: submitResult
+      summary: Сдать результат работы
+      description: 'Доступ: выбранный исполнитель.'
+      parameters:
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SubmitResultRequest'
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderActionId'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+  /api/tasks/{taskId}/submissions/{submissionId}/review:
+    put:
+      tags:
+      - Заказы
+      operationId: reviewResult
+      summary: Принять работу или запросить исправления
+      description: 'Доступ: заказчик, владелец задачи.'
+      parameters:
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: submissionId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviewResultRequest'
+      responses:
+        '204':
+          description: Операция выполнена
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+  /api/tasks/{taskId}/cancellation:
+    put:
+      tags:
+      - Заказы
+      operationId: cancelTask
+      summary: Отменить задачу до начала работы
+      description: 'Доступ: заказчик, владелец задачи.'
+      parameters:
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CancelTaskRequest'
+      responses:
+        '204':
+          description: Операция выполнена
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+  /api/tasks/{taskId}/cancellation-requests:
+    post:
+      tags:
+      - Заказы
+      operationId: requestCancellation
+      summary: Запросить отмену заказа
+      description: 'Доступ: участник заказа.'
+      parameters:
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RequestCancellation'
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderActionId'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+  /api/tasks/{taskId}/cancellation-requests/{cancellationId}/decision:
+    put:
+      tags:
+      - Заказы
+      operationId: decideCancellation
+      summary: Ответить на запрос отмены или отозвать его
+      description: 'Доступ: участник заказа.'
+      parameters:
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: cancellationId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DecideCancellationRequest'
+      responses:
+        '204':
+          description: Операция выполнена
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+  /api/tasks/{taskId}/review:
+    post:
+      tags:
+      - Отзывы
+      operationId: createReview
+      summary: Оставить отзыв после приёмки
+      description: 'Доступ: заказчик, владелец задачи.'
+      parameters:
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateReviewRequest'
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderReview'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+  /api/freelancer-profiles/{id}/reviews:
+    get:
+      tags:
+      - Отзывы
+      operationId: listReviews
+      summary: Получить отзывы и рейтинг исполнителя
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: before
+        in: query
+        schema:
+          type: integer
+          format: int64
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          format: int32
+          default: 20
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileReviews'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '404':
+          $ref: '#/components/responses/Error404'
+  /api/reports/mine:
+    get:
+      tags:
+      - Обращения
+      operationId: listMyReports
+      summary: Получить свои обращения
+      parameters:
+      - name: before
+        in: query
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportPage'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+  /api/reports:
+    post:
+      tags:
+      - Обращения
+      operationId: createReport
+      summary: Создать обращение
+      parameters:
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateReportRequest'
+      responses:
+        '201':
+          description: Запись создана
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportResponse'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '429':
+          $ref: '#/components/responses/Error429'
+  /api/operator/reports:
+    get:
+      tags:
+      - Обращения
+      operationId: listReportQueue
+      summary: Получить очередь обращений
+      description: 'Доступ: оператор.'
+      parameters:
+      - name: status
+        in: query
+        schema:
+          $ref: '#/components/schemas/ReportStatus'
+      - name: category
+        in: query
+        schema:
+          $ref: '#/components/schemas/ReportCategory'
+      - name: before
+        in: query
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportPage'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+  /api/operator/reports/{id}:
+    get:
+      tags:
+      - Обращения
+      operationId: getReport
+      summary: Получить обращение и историю модерации
+      description: 'Доступ: оператор.'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OperatorReport'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+    put:
+      tags:
+      - Обращения
+      operationId: updateReport
+      summary: Обновить обращение
+      description: 'Доступ: оператор.'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateReportRequest'
+      responses:
+        '204':
+          description: Операция выполнена
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+  /api/operator/reports/{id}/context:
+    post:
+      tags:
+      - Обращения
+      operationId: getReportContext
+      summary: Получить контекст переписки для обращения
+      description: 'Доступ: оператор.'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ReportContextMessage'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+  /api/operator/reports/{id}/hide-review:
+    put:
+      tags:
+      - Обращения
+      operationId: hideReview
+      summary: Скрыть отзыв по обращению
+      description: 'Доступ: оператор.'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HideReviewRequest'
+      responses:
+        '204':
+          description: Операция выполнена
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+  /api/ai/task-questions:
+    post:
+      tags:
+      - ИИ-помощник
+      operationId: suggestQuestions
+      summary: Получить уточняющие вопросы
+      description: 'Доступ: заказчик.'
+      parameters:
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QuestionsRequest'
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuestionsResponse'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '502':
+          $ref: '#/components/responses/Error502'
+        '503':
+          $ref: '#/components/responses/Error503'
+  /api/ai/task-draft:
+    post:
+      tags:
+      - ИИ-помощник
+      operationId: suggestDraft
+      summary: Составить черновик описания задачи
+      description: 'Доступ: заказчик. Передайте исходную идею и список пар вопрос–ответ; неизвестный ответ можно
+        оставить пустым. Результат возвращается как текст черновика.'
+      parameters:
+      - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DraftRequest'
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DraftResponse'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '502':
+          $ref: '#/components/responses/Error502'
+        '503':
+          $ref: '#/components/responses/Error503'
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: JSESSIONID
+  parameters:
+    CsrfToken:
+      name: X-CSRF-TOKEN
+      in: header
+      required: true
+      description: Токен из GET /api/accounts/csrf для текущей сессии
+      schema:
+        type: string
+  responses:
+    Error400:
+      description: Некорректный запрос
+    Error401:
+      description: Требуется вход или неверны данные входа
+    Error403:
+      description: Недостаточно прав или неверный CSRF-токен
+    Error404:
+      description: Объект не найден или недоступен пользователю
+    Error409:
+      description: Конфликт данных или текущего состояния
+    Error429:
+      description: Превышен лимит запросов или помощник занят
+    Error502:
+      description: Модель вернула неподходящий ответ
+    Error503:
+      description: ИИ-помощник недоступен
+  schemas:
+    AccountEmailRequest:
+      type: object
+      required:
+      - email
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 255
+          minLength: 1
+    AccountEmailTokenRequest:
+      type: object
+      required:
+      - token
+      - password
+      properties:
+        token:
+          type: string
+        password:
+          type: string
+          format: password
+          maxLength: 72
+          minLength: 1
+    AgreementDetails:
+      type: object
+      required:
+      - attempt
+      - taskStatus
+      - myRole
+      - versions
+      - acceptedVersionId
+      - startedAt
+      - dueAt
+      - archivedBy
+      - archiveReason
+      - cancellationPending
+      properties:
+        attempt:
+          $ref: '#/components/schemas/AgreementSummary'
+        taskStatus:
+          $ref: '#/components/schemas/TaskStatus'
+        myRole:
+          $ref: '#/components/schemas/UserRole'
+        versions:
+          type: array
+          items:
+            $ref: '#/components/schemas/TermsVersion'
+        acceptedVersionId:
+          anyOf:
+          - type: integer
+            format: int64
+          - type: 'null'
+        startedAt:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+        dueAt:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+        archivedBy:
+          anyOf:
+          - $ref: '#/components/schemas/UserRole'
+          - type: 'null'
+        archiveReason:
+          anyOf:
+          - type: string
+          - type: 'null'
+        cancellationPending:
+          type: boolean
+    AgreementList:
+      type: object
+      required:
+      - taskTitle
+      - attempts
+      properties:
+        taskTitle:
+          anyOf:
+          - type: string
+          - type: 'null'
+        attempts:
+          type: array
+          items:
+            $ref: '#/components/schemas/AgreementSummary'
+    AgreementSummary:
+      type: object
+      required:
+      - id
+      - freelancerName
+      - createdAt
+      - archivedAt
+      properties:
+        id:
+          type: integer
+          format: int64
+        freelancerName:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        archivedAt:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+    BudgetFilter:
+      type: string
+      enum:
+      - KNOWN
+      - UNKNOWN
+    CancelTaskRequest:
+      type: object
+      required:
+      - expectedStatus
+      properties:
+        expectedStatus:
+          $ref: '#/components/schemas/TaskStatus'
+    CancellationAction:
+      type: string
+      enum:
+      - ACCEPT
+      - REJECT
+      - WITHDRAW
+    CancellationRequest:
+      type: object
+      required:
+      - id
+      - initiatedBy
+      - reason
+      - status
+      - createdAt
+      properties:
+        id:
+          type: integer
+          format: int64
+        initiatedBy:
+          $ref: '#/components/schemas/UserRole'
+        reason:
+          type: string
+        status:
+          $ref: '#/components/schemas/CancellationStatus'
+        createdAt:
+          type: string
+          format: date-time
+        decidedAt:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+    CancellationStatus:
+      type: string
+      enum:
+      - PENDING
+      - ACCEPTED
+      - REJECTED
+      - WITHDRAWN
+    ConversationLink:
+      type: object
+      required:
+      - id
+      properties:
+        id:
+          type: integer
+          format: int64
+    ConversationResponse:
+      type: object
+      required:
+      - id
+      - taskId
+      - taskTitle
+      - otherName
+      - otherUserId
+      - lastActivityAt
+      - lastMessage
+      properties:
+        id:
+          type: integer
+          format: int64
+        taskId:
+          type: integer
+          format: int64
+        taskTitle:
+          anyOf:
+          - type: string
+          - type: 'null'
+        otherName:
+          type: string
+        otherUserId:
+          type: integer
+          format: int64
+        lastActivityAt:
+          type: string
+          format: date-time
+        lastMessage:
+          anyOf:
+          - type: string
+          - type: 'null'
+    CreateReportRequest:
+      type: object
+      required:
+      - targetType
+      - targetId
+      - category
+      - description
+      properties:
+        targetType:
+          $ref: '#/components/schemas/ReportTargetType'
+        targetId:
+          type: integer
+          format: int64
+        category:
+          $ref: '#/components/schemas/ReportCategory'
+        description:
+          type: string
+    CreateReviewRequest:
+      type: object
+      required:
+      - rating
+      - comment
+      properties:
+        rating:
+          type: number
+        comment:
+          type: string
+    CreateTaskApplicationRequest:
+      type: object
+      required:
+      - price
+      - terms
+      - pricingType
+      properties:
+        price:
+          type: number
+        durationDays:
+          anyOf:
+          - type: number
+          - type: 'null'
+        terms:
+          type: string
+        pricingType:
+          $ref: '#/components/schemas/PricingType'
+        expectedTaskVersion:
+          anyOf:
+          - type: integer
+            format: int32
+          - type: 'null'
+    CreateTaskRequest:
+      type: object
+      properties:
+        title:
+          anyOf:
+          - type: string
+          - type: 'null'
+        description:
+          anyOf:
+          - type: string
+          - type: 'null'
+        budget:
+          anyOf:
+          - $ref: '#/components/schemas/TaskBudgetRequest'
+          - type: 'null'
+        options:
+          anyOf:
+          - $ref: '#/components/schemas/TaskOptionsRequest'
+          - type: 'null'
+    CsrfResponse:
+      type: object
+      required:
+      - headerName
+      - parameterName
+      - token
+      properties:
+        headerName:
+          type: string
+        parameterName:
+          type: string
+        token:
+          type: string
+    DecideCancellationRequest:
+      type: object
+      required:
+      - action
+      properties:
+        action:
+          $ref: '#/components/schemas/CancellationAction'
+    DraftAnswer:
+      type: object
+      required:
+      - question
+      - answer
+      properties:
+        question:
+          type: string
+          maxLength: 500
+          minLength: 1
+        answer:
+          type: string
+          maxLength: 1500
+    DraftRequest:
+      type: object
+      required:
+      - idea
+      - answers
+      properties:
+        idea:
+          type: string
+          maxLength: 4000
+          minLength: 1
+        answers:
+          type: array
+          items:
+            $ref: '#/components/schemas/DraftAnswer'
+          minItems: 1
+          maxItems: 5
+    DraftResponse:
+      type: object
+      required:
+      - draft
+      properties:
+        draft:
+          type: string
+    ExperienceLevel:
+      type: string
+      enum:
+      - ENTRY
+      - INTERMEDIATE
+      - EXPERT
+    FreelancerProfileRequest:
+      type: object
+      required:
+      - firstName
+      - lastName
+      properties:
+        firstName:
+          type: string
+          maxLength: 100
+          minLength: 1
+        lastName:
+          type: string
+          maxLength: 100
+          minLength: 1
+        middleName:
+          anyOf:
+          - type: string
+            maxLength: 100
+          - type: 'null'
+        university:
+          anyOf:
+          - type: string
+            maxLength: 255
+          - type: 'null'
+        githubUrl:
+          anyOf:
+          - type: string
+            maxLength: 255
+          - type: 'null'
+        about:
+          anyOf:
+          - type: string
+            maxLength: 2000
+          - type: 'null'
+        specialization:
+          anyOf:
+          - type: string
+            maxLength: 120
+          - type: 'null'
+        skills:
+          anyOf:
+          - type: array
+            items:
+              anyOf:
+              - type: string
+              - type: 'null'
+            maxItems: 20
+          - type: 'null'
+    FreelancerProfileResponse:
+      type: object
+      required:
+      - firstName
+      - lastName
+      - middleName
+      - university
+      - githubUrl
+      - about
+      properties:
+        firstName:
+          type: string
+        lastName:
+          type: string
+        middleName:
+          anyOf:
+          - type: string
+          - type: 'null'
+        university:
+          anyOf:
+          - type: string
+          - type: 'null'
+        githubUrl:
+          anyOf:
+          - type: string
+          - type: 'null'
+        about:
+          anyOf:
+          - type: string
+          - type: 'null'
+        specialization:
+          anyOf:
+          - type: string
+          - type: 'null'
+        skills:
+          type: array
+          items:
+            type: string
+    HideReviewRequest:
+      type: object
+      required:
+      - reason
+      properties:
+        reason:
+          type: string
+    LoginForm:
+      type: object
+      required:
+      - email
+      - password
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          format: password
+    MessagePage:
+      type: object
+      required:
+      - messages
+      - hasMore
+      properties:
+        messages:
+          type: array
+          items:
+            $ref: '#/components/schemas/MessageResponse'
+        hasMore:
+          type: boolean
+    MessageResponse:
+      type: object
+      required:
+      - id
+      - own
+      - body
+      - createdAt
+      properties:
+        id:
+          type: integer
+          format: int64
+        own:
+          type: boolean
+        body:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+    ModerationAction:
+      type: object
+      required:
+      - id
+      - operatorId
+      - kind
+      - detail
+      - createdAt
+      properties:
+        id:
+          type: integer
+          format: int64
+        operatorId:
+          type: integer
+          format: int64
+        kind:
+          $ref: '#/components/schemas/ModerationKind'
+        detail:
+          anyOf:
+          - type: string
+          - type: 'null'
+        createdAt:
+          type: string
+          format: date-time
+    ModerationKind:
+      type: string
+      enum:
+      - REPORT_UPDATED
+      - CONTEXT_VIEWED
+      - REVIEW_HIDDEN
+    MyTaskApplicationResponse:
+      type: object
+      required:
+      - id
+      - taskId
+      - taskTitle
+      - taskStatus
+      - price
+      - pricingType
+      - durationDays
+      - terms
+      - createdAt
+      - state
+      - canWithdraw
+      - conversationId
+      properties:
+        id:
+          type: integer
+          format: int64
+        taskId:
+          type: integer
+          format: int64
+        taskTitle:
+          anyOf:
+          - type: string
+          - type: 'null'
+        taskStatus:
+          $ref: '#/components/schemas/TaskStatus'
+        price:
+          type: integer
+          format: int32
+        pricingType:
+          $ref: '#/components/schemas/PricingType'
+        durationDays:
+          anyOf:
+          - type: integer
+            format: int32
+          - type: 'null'
+        terms:
+          type: string
+        createdAt:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+        state:
+          $ref: '#/components/schemas/TaskApplicationState'
+        canWithdraw:
+          type: boolean
+        conversationId:
+          anyOf:
+          - type: integer
+            format: int64
+          - type: 'null'
+    OperatorReport:
+      type: object
+      required:
+      - report
+      - revision
+      - operatorNotes
+      - review
+      - task
+      - actions
+      properties:
+        report:
+          $ref: '#/components/schemas/ReportResponse'
+        revision:
+          type: integer
+          format: int32
+        operatorNotes:
+          anyOf:
+          - type: string
+          - type: 'null'
+        review:
+          anyOf:
+          - $ref: '#/components/schemas/OrderReview'
+          - type: 'null'
+        task:
+          anyOf:
+          - $ref: '#/components/schemas/ReportedTask'
+          - type: 'null'
+        actions:
+          type: array
+          items:
+            $ref: '#/components/schemas/ModerationAction'
+    OrderActionId:
+      type: object
+      required:
+      - id
+      properties:
+        id:
+          type: integer
+          format: int64
+    OrderEvent:
+      type: object
+      required:
+      - id
+      - kind
+      - actor
+      - createdAt
+      properties:
+        id:
+          type: integer
+          format: int64
+        kind:
+          $ref: '#/components/schemas/OrderEventKind'
+        actor:
+          $ref: '#/components/schemas/UserRole'
+        createdAt:
+          type: string
+          format: date-time
+    OrderEventKind:
+      type: string
+      enum:
+      - PUBLISHED
+      - AGREEMENT_OPENED
+      - TERMS_PROPOSED
+      - TERMS_CONFIRMED
+      - TERMS_REVOKED
+      - WORK_STARTED
+      - TERMS_APPLIED
+      - AGREEMENT_REFUSED
+      - RESULT_SUBMITTED
+      - CHANGES_REQUESTED
+      - RESULT_ACCEPTED
+      - TASK_CANCELLED
+      - CANCELLATION_REQUESTED
+      - CANCELLATION_ACCEPTED
+      - CANCELLATION_REJECTED
+      - CANCELLATION_WITHDRAWN
+      - REVIEW_PUBLISHED
+    OrderReview:
+      type: object
+      required:
+      - review
+      - visible
+      properties:
+        review:
+          $ref: '#/components/schemas/PublicReview'
+        visible:
+          type: boolean
+    OrderSubmission:
+      type: object
+      required:
+      - id
+      - termsVersionId
+      - termsVersionNumber
+      - description
+      - resultUrl
+      - createdAt
+      - review
+      properties:
+        id:
+          type: integer
+          format: int64
+        termsVersionId:
+          type: integer
+          format: int64
+        termsVersionNumber:
+          type: integer
+          format: int32
+        description:
+          type: string
+        resultUrl:
+          anyOf:
+          - type: string
+          - type: 'null'
+        createdAt:
+          type: string
+          format: date-time
+        review:
+          anyOf:
+          - $ref: '#/components/schemas/ResultReview'
+          - type: 'null'
+    OrderWorkflow:
+      type: object
+      required:
+      - taskTitle
+      - taskStatus
+      - myRole
+      - isCurrentParticipant
+      - conversationId
+      - acceptedTermsVersionId
+      - acceptedTermsVersionNumber
+      - hasPendingTerms
+      - submissions
+      - cancellations
+      - history
+      - review
+      properties:
+        taskTitle:
+          anyOf:
+          - type: string
+          - type: 'null'
+        taskStatus:
+          $ref: '#/components/schemas/TaskStatus'
+        myRole:
+          $ref: '#/components/schemas/UserRole'
+        isCurrentParticipant:
+          type: boolean
+        conversationId:
+          anyOf:
+          - type: integer
+            format: int64
+          - type: 'null'
+        acceptedTermsVersionId:
+          anyOf:
+          - type: integer
+            format: int64
+          - type: 'null'
+        acceptedTermsVersionNumber:
+          anyOf:
+          - type: integer
+            format: int32
+          - type: 'null'
+        hasPendingTerms:
+          type: boolean
+        submissions:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrderSubmission'
+        cancellations:
+          type: array
+          items:
+            $ref: '#/components/schemas/CancellationRequest'
+        history:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrderEvent'
+        review:
+          anyOf:
+          - $ref: '#/components/schemas/OrderReview'
+          - type: 'null'
+    PortfolioProjectRequest:
+      type: object
+      required:
+      - title
+      - type
+      - description
+      - contribution
+      properties:
+        title:
+          type: string
+          maxLength: 150
+          minLength: 1
+        type:
+          $ref: '#/components/schemas/PortfolioProjectType'
+        description:
+          type: string
+          maxLength: 2000
+          minLength: 1
+        contribution:
+          type: string
+          maxLength: 2000
+          minLength: 1
+        projectUrl:
+          anyOf:
+          - type: string
+            maxLength: 2048
+          - type: 'null'
+    PortfolioProjectResponse:
+      type: object
+      required:
+      - id
+      - title
+      - type
+      - description
+      - contribution
+      - projectUrl
+      - createdAt
+      - updatedAt
+      properties:
+        id:
+          type: integer
+          format: int64
+        title:
+          type: string
+        type:
+          $ref: '#/components/schemas/PortfolioProjectType'
+        description:
+          type: string
+        contribution:
+          type: string
+        projectUrl:
+          anyOf:
+          - type: string
+          - type: 'null'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    PortfolioProjectType:
+      type: string
+      enum:
+      - STUDY
+      - PERSONAL
+      - EXTERNAL
+    PricingType:
+      type: string
+      enum:
+      - FIXED
+      - HOURLY
+    ProfileReviews:
+      type: object
+      required:
+      - average
+      - count
+      - items
+      - nextBefore
+      properties:
+        average:
+          anyOf:
+          - type: number
+          - type: 'null'
+        count:
+          type: integer
+          format: int64
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PublicReview'
+        nextBefore:
+          anyOf:
+          - type: integer
+            format: int64
+          - type: 'null'
+    ProposeTermsRequest:
+      type: object
+      required:
+      - expectedVersionId
+      - scope
+      - pricingType
+      - price
+      - durationDays
+      - acceptanceCriteria
+      properties:
+        expectedVersionId:
+          type: integer
+          format: int64
+        scope:
+          type: string
+        exclusions:
+          anyOf:
+          - type: string
+          - type: 'null'
+        pricingType:
+          $ref: '#/components/schemas/PricingType'
+        price:
+          type: number
+        estimatedHours:
+          anyOf:
+          - type: number
+          - type: 'null'
+        hourLimit:
+          anyOf:
+          - type: number
+          - type: 'null'
+        durationDays:
+          type: number
+        acceptanceCriteria:
+          type: string
+        materials:
+          anyOf:
+          - type: string
+          - type: 'null'
+        additionalExpenses:
+          anyOf:
+          - type: string
+          - type: 'null'
+        revisionPolicy:
+          anyOf:
+          - type: string
+          - type: 'null'
+    PublicFreelancerProfileResponse:
+      type: object
+      required:
+      - profile
+      - projects
+      properties:
+        profile:
+          $ref: '#/components/schemas/FreelancerProfileResponse'
+        projects:
+          type: array
+          items:
+            $ref: '#/components/schemas/PortfolioProjectResponse'
+    PublicReview:
+      type: object
+      required:
+      - id
+      - rating
+      - comment
+      - createdAt
+      properties:
+        id:
+          type: integer
+          format: int64
+        rating:
+          type: integer
+          format: int32
+        comment:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+    QuestionsRequest:
+      type: object
+      required:
+      - idea
+      properties:
+        idea:
+          type: string
+          maxLength: 4000
+          minLength: 1
+    QuestionsResponse:
+      type: object
+      required:
+      - questions
+      properties:
+        questions:
+          type: array
+          items:
+            type: string
+    RefuseAgreementRequest:
+      type: object
+      required:
+      - expectedVersionId
+      - reason
+      properties:
+        expectedVersionId:
+          type: integer
+          format: int64
+        reason:
+          type: string
+    RegisterRequest:
+      type: object
+      required:
+      - email
+      - password
+      - role
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 255
+          minLength: 1
+        password:
+          type: string
+          format: password
+          minLength: 1
+        role:
+          $ref: '#/components/schemas/UserRole'
+    RegistrationResponse:
+      type: object
+      required:
+      - id
+      - email
+      - role
+      - emailVerificationRequired
+      properties:
+        id:
+          type: integer
+          format: int64
+        email:
+          type: string
+          format: email
+        role:
+          $ref: '#/components/schemas/UserRole'
+        emailVerificationRequired:
+          type: boolean
+    ReportCategory:
+      type: string
+      enum:
+      - ABUSE
+      - SPAM
+      - MISLEADING
+      - OTHER
+    ReportContextMessage:
+      type: object
+      required:
+      - id
+      - author
+      - body
+      - createdAt
+      - reported
+      properties:
+        id:
+          type: integer
+          format: int64
+        author:
+          $ref: '#/components/schemas/UserRole'
+        body:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        reported:
+          type: boolean
+    ReportPage:
+      type: object
+      required:
+      - items
+      - nextBefore
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReportResponse'
+        nextBefore:
+          anyOf:
+          - type: integer
+            format: int64
+          - type: 'null'
+    ReportResponse:
+      type: object
+      required:
+      - id
+      - targetType
+      - targetId
+      - category
+      - description
+      - status
+      - response
+      - createdAt
+      - updatedAt
+      properties:
+        id:
+          type: integer
+          format: int64
+        targetType:
+          $ref: '#/components/schemas/ReportTargetType'
+        targetId:
+          type: integer
+          format: int64
+        category:
+          $ref: '#/components/schemas/ReportCategory'
+        description:
+          type: string
+        status:
+          $ref: '#/components/schemas/ReportStatus'
+        response:
+          anyOf:
+          - type: string
+          - type: 'null'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    ReportStatus:
+      type: string
+      enum:
+      - OPEN
+      - IN_REVIEW
+      - CLOSED
+    ReportTargetType:
+      type: string
+      enum:
+      - TASK
+      - CONVERSATION
+      - MESSAGE
+      - REVIEW
+      - USER
+    ReportedTask:
+      type: object
+      required:
+      - title
+      - description
+      properties:
+        title:
+          anyOf:
+          - type: string
+          - type: 'null'
+        description:
+          anyOf:
+          - type: string
+          - type: 'null'
+    RequestCancellation:
+      type: object
+      required:
+      - clientRequestId
+      - expectedStatus
+      - expectedTermsVersionId
+      - reason
+      properties:
+        clientRequestId:
+          type: string
+          format: uuid
+          description: При повторе того же действия используйте тот же UUID.
+        expectedStatus:
+          $ref: '#/components/schemas/TaskStatus'
+        expectedTermsVersionId:
+          type: integer
+          format: int64
+        expectedSubmissionId:
+          anyOf:
+          - type: integer
+            format: int64
+          - type: 'null'
+        reason:
+          type: string
+    ResultReview:
+      type: object
+      required:
+      - decision
+      - reason
+      - createdAt
+      properties:
+        decision:
+          $ref: '#/components/schemas/ReviewDecision'
+        reason:
+          anyOf:
+          - type: string
+          - type: 'null'
+        createdAt:
+          type: string
+          format: date-time
+    ReviewDecision:
+      type: string
+      enum:
+      - ACCEPTED
+      - CHANGES_REQUESTED
+    ReviewResultRequest:
+      type: object
+      required:
+      - decision
+      properties:
+        decision:
+          $ref: '#/components/schemas/ReviewDecision'
+        reason:
+          anyOf:
+          - type: string
+          - type: 'null'
+    SendMessageRequest:
+      type: object
+      required:
+      - clientMessageId
+      - body
+      properties:
+        clientMessageId:
+          type: string
+          format: uuid
+          description: При повторе того же действия используйте тот же UUID.
+        body:
+          type: string
+    SessionUser:
+      type: object
+      required:
+      - id
+      - email
+      - role
+      - isOperator
+      properties:
+        id:
+          type: integer
+          format: int64
+        email:
+          type: string
+          format: email
+        role:
+          $ref: '#/components/schemas/UserRole'
+        isOperator:
+          type: boolean
+    SubmitResultRequest:
+      type: object
+      required:
+      - clientRequestId
+      - expectedTermsVersionId
+      - description
+      properties:
+        clientRequestId:
+          type: string
+          format: uuid
+          description: При повторе того же действия используйте тот же UUID.
+        expectedTermsVersionId:
+          type: integer
+          format: int64
+        description:
+          type: string
+        resultUrl:
+          anyOf:
+          - type: string
+          - type: 'null'
+        expectedPreviousSubmissionId:
+          anyOf:
+          - type: integer
+            format: int64
+          - type: 'null'
+    TaskApplicationResponse:
+      type: object
+      required:
+      - id
+      - freelancerId
+      - price
+      - pricingType
+      - durationDays
+      - terms
+      - createdAt
+      - profile
+      - selected
+      - state
+      - conversationId
+      properties:
+        id:
+          type: integer
+          format: int64
+        freelancerId:
+          type: integer
+          format: int64
+        price:
+          type: integer
+          format: int32
+        pricingType:
+          $ref: '#/components/schemas/PricingType'
+        durationDays:
+          anyOf:
+          - type: integer
+            format: int32
+          - type: 'null'
+        terms:
+          type: string
+        createdAt:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+        profile:
+          $ref: '#/components/schemas/FreelancerProfileResponse'
+        selected:
+          type: boolean
+        state:
+          $ref: '#/components/schemas/TaskApplicationState'
+        conversationId:
+          anyOf:
+          - type: integer
+            format: int64
+          - type: 'null'
+    TaskApplicationState:
+      type: string
+      enum:
+      - AVAILABLE
+      - PROFILE_REQUIRED
+      - SENT
+      - SELECTED
+      - NOT_SELECTED
+      - WITHDRAWN
+      - DECLINED
+      - CLOSED
+    TaskBudget:
+      type: object
+      required:
+      - type
+      properties:
+        type:
+          $ref: '#/components/schemas/TaskBudgetType'
+        amount:
+          anyOf:
+          - type: integer
+            format: int32
+          - type: 'null'
+        pricingType:
+          $ref: '#/components/schemas/PricingType'
+        hourlyMin:
+          anyOf:
+          - type: integer
+            format: int32
+          - type: 'null'
+        hourlyMax:
+          anyOf:
+          - type: integer
+            format: int32
+          - type: 'null'
+    TaskBudgetRequest:
+      type: object
+      required:
+      - type
+      properties:
+        type:
+          $ref: '#/components/schemas/TaskBudgetType'
+        amount:
+          anyOf:
+          - type: number
+          - type: 'null'
+        pricingType:
+          $ref: '#/components/schemas/PricingType'
+        hourlyMin:
+          anyOf:
+          - type: number
+          - type: 'null'
+        hourlyMax:
+          anyOf:
+          - type: number
+          - type: 'null'
+    TaskBudgetType:
+      type: string
+      enum:
+      - UNSPECIFIED
+      - FIXED
+      - OPEN_TO_OFFERS
+      - HOURLY_RANGE
+    TaskCategory:
+      type: string
+      enum:
+      - WEBSITES
+      - BOTS
+      - AUTOMATION
+    TaskDetailsResponse:
+      type: object
+      required:
+      - task
+      - isOwner
+      - applicationState
+      - canEdit
+      - conversationId
+      - hasAgreement
+      properties:
+        task:
+          $ref: '#/components/schemas/TaskResponse'
+        isOwner:
+          type: boolean
+        applicationState:
+          anyOf:
+          - $ref: '#/components/schemas/TaskApplicationState'
+          - type: 'null'
+        canEdit:
+          type: boolean
+        conversationId:
+          anyOf:
+          - type: integer
+            format: int64
+          - type: 'null'
+        hasAgreement:
+          type: boolean
+    TaskFeedResponse:
+      type: object
+      required:
+      - items
+      - nextCursor
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/TaskResponse'
+        nextCursor:
+          anyOf:
+          - type: string
+          - type: 'null'
+    TaskOptionsRequest:
+      type: object
+      properties:
+        category:
+          anyOf:
+          - $ref: '#/components/schemas/TaskCategory'
+          - type: 'null'
+        experienceLevel:
+          anyOf:
+          - $ref: '#/components/schemas/ExperienceLevel'
+          - type: 'null'
+        estimatedDays:
+          anyOf:
+          - type: number
+          - type: 'null'
+    TaskResponse:
+      type: object
+      required:
+      - id
+      - title
+      - description
+      - status
+      - budget
+      - category
+      - experienceLevel
+      - estimatedDays
+      - publishedAt
+      - publicationVersion
+      - applicationCount
+      properties:
+        id:
+          type: integer
+          format: int64
+        title:
+          anyOf:
+          - type: string
+          - type: 'null'
+        description:
+          anyOf:
+          - type: string
+          - type: 'null'
+        status:
+          $ref: '#/components/schemas/TaskStatus'
+        budget:
+          $ref: '#/components/schemas/TaskBudget'
+        category:
+          anyOf:
+          - $ref: '#/components/schemas/TaskCategory'
+          - type: 'null'
+        experienceLevel:
+          anyOf:
+          - $ref: '#/components/schemas/ExperienceLevel'
+          - type: 'null'
+        estimatedDays:
+          anyOf:
+          - type: integer
+            format: int32
+          - type: 'null'
+        publishedAt:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+        publicationVersion:
+          type: integer
+          format: int32
+        applicationCount:
+          type: integer
+          format: int64
+    TaskStatus:
+      type: string
+      enum:
+      - DRAFT
+      - OPEN
+      - AGREEMENT
+      - IN_PROGRESS
+      - REVIEW
+      - COMPLETED
+      - CANCELLED
+    TermsContent:
+      type: object
+      required:
+      - scope
+      - exclusions
+      - pricingType
+      - price
+      - estimatedHours
+      - hourLimit
+      - durationDays
+      - acceptanceCriteria
+      - materials
+      - additionalExpenses
+      - revisionPolicy
+      properties:
+        scope:
+          anyOf:
+          - type: string
+          - type: 'null'
+        exclusions:
+          anyOf:
+          - type: string
+          - type: 'null'
+        pricingType:
+          $ref: '#/components/schemas/PricingType'
+        price:
+          type: integer
+          format: int32
+        estimatedHours:
+          anyOf:
+          - type: integer
+            format: int32
+          - type: 'null'
+        hourLimit:
+          anyOf:
+          - type: integer
+            format: int32
+          - type: 'null'
+        durationDays:
+          anyOf:
+          - type: integer
+            format: int32
+          - type: 'null'
+        acceptanceCriteria:
+          anyOf:
+          - type: string
+          - type: 'null'
+        materials:
+          anyOf:
+          - type: string
+          - type: 'null'
+        additionalExpenses:
+          anyOf:
+          - type: string
+          - type: 'null'
+        revisionPolicy:
+          anyOf:
+          - type: string
+          - type: 'null'
+    TermsVersion:
+      type: object
+      required:
+      - id
+      - number
+      - author
+      - createdAt
+      - terms
+      - customerAcceptedAt
+      - freelancerAcceptedAt
+      properties:
+        id:
+          type: integer
+          format: int64
+        number:
+          type: integer
+          format: int32
+        author:
+          $ref: '#/components/schemas/UserRole'
+        createdAt:
+          type: string
+          format: date-time
+        terms:
+          $ref: '#/components/schemas/TermsContent'
+        customerAcceptedAt:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+        freelancerAcceptedAt:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+    UpdateReportRequest:
+      type: object
+      required:
+      - expectedRevision
+      - status
+      properties:
+        expectedRevision:
+          type: integer
+          format: int32
+        status:
+          $ref: '#/components/schemas/ReportStatus'
+        response:
+          anyOf:
+          - type: string
+          - type: 'null'
+        operatorNotes:
+          anyOf:
+          - type: string
+          - type: 'null'
+    UpdateTaskRequest:
+      type: object
+      properties:
+        title:
+          anyOf:
+          - type: string
+          - type: 'null'
+        description:
+          anyOf:
+          - type: string
+          - type: 'null'
+        budget:
+          anyOf:
+          - $ref: '#/components/schemas/TaskBudgetRequest'
+          - type: 'null'
+        options:
+          anyOf:
+          - $ref: '#/components/schemas/TaskOptionsRequest'
+          - type: 'null'
+        expectedVersion:
+          anyOf:
+          - type: integer
+            format: int32
+          - type: 'null'
+    UserRole:
+      type: string
+      enum:
+      - CUSTOMER
+      - FREELANCER
